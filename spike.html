@@ -21,10 +21,11 @@
   <body>
     <p><a href="/">← Back to Sealroom</a></p>
     <h1>On-device spike</h1>
-    <p class="muted">Runs 30 fictional sample emails through Gemini Nano on this laptop (Firebase AI Logic, ONLY_ON_DEVICE) with the fixed sample protocol. No cloud calls. Measures accuracy against the sample's labels and seconds per email.</p>
+    <p class="muted">Runs 30 fictional sample emails through Gemini Nano, Chrome's built-in model, on this laptop (Firebase AI Logic, ONLY_ON_DEVICE). One cloud call builds the checklist from the other side's requests, as in the app; no email goes to the cloud. Measures accuracy against the answer key we wrote for this fictional set, and seconds per email.</p>
     <p id="status">Checking the on-device model…</p>
     <button id="prepare">1. Prepare on-device model</button>
     <button id="run" disabled>2. Run 30 emails</button>
+    <p id="source" class="muted"></p>
     <div id="summary"></div>
     <table><thead><tr><th>Email</th><th>Gold</th><th>Nano</th><th>Quote verified</th><th>Engine</th><th>Seconds</th><th>Reason / error</th></tr></thead><tbody id="rows"></tbody></table>
     <script type="module" src="/src/spike.ts"></script>

@@ -16,7 +16,7 @@ Three `GenerativeModel` instances, one per configuration (`src/lib/models.ts`):
 |---|---|---|---|---|
 | Build the review checklist | `ONLY_IN_CLOUD` | `gemini-3.5-flash-lite` | The other side's document requests, names replaced with placeholders, shown to the user before sending | Turning legal wording into a checklist needs a cloud model; no client documents. We measured the checklist call at 3.4 s on `gemini-3.5-flash-lite` against 23–46 s on `gemini-3.8-flash` with the same checklist quality, so the fast model does it |
 | Write practice emails ("canaries") | `ONLY_IN_CLOUD` | `gemini-3.5-flash-lite` | The same masked requests | Fictional labelled emails, mixed unseen into each client run to measure accuracy on that matter |
-| Review one **client** email | `ONLY_ON_DEVICE` | Gemini Nano (Chrome) | One client email + the relevant part of the checklist | Client confidences stay on the laptop; hundreds of calls at no cost; works offline. `ONLY_ON_DEVICE` never falls back to the cloud (before the model is ready it waits or throws), whereas `PREFER_ON_DEVICE` would quietly use the cloud |
+| Review one **client** email | `ONLY_ON_DEVICE` | Gemini Nano, Chrome's built-in on-device model | One client email + the checklist | Client confidences stay on the laptop; hundreds of calls at no cost; works offline. `ONLY_ON_DEVICE` never falls back to the cloud (before the model is ready it waits or throws), whereas `PREFER_ON_DEVICE` would quietly use the cloud |
 | Review one **sample** email | `PREFER_ON_DEVICE` | Nano, else `gemini-3.5-flash-lite` | The bundled fictional sample | So anyone can try the full flow without Nano; results are labelled with the engine that answered |
 
 Every AI result shows which engine produced it, read from `response.inferenceSource`. Structured output is used on both sides (`responseConstraint` on-device, `responseSchema` / `responseJsonSchema` in the cloud).
@@ -34,6 +34,16 @@ Requirements: Node 20+, desktop Chrome 139+ with on-device AI available (see `CO
 5. `spike.html` runs 30 sample emails through Nano and reports accuracy and seconds per email.
 
 Deploy: `npm run build && firebase deploy --only hosting`.
+
+## Safety rules around the model
+
+Code, not the model, makes these calls:
+- **Privilege** comes from the counsel list (names and email domains). A counsel email forwarded to anyone else is held for the attorney.
+- **Evidence:** a "responsive" answer must quote the email word for word; if the quote isn't in the email, the email goes to the attorney.
+- **Contradictions:** "not responsive" with request numbers or a hot flag is treated as unsure and goes to the attorney.
+- **Keyword safety net:** if the model says "not responsive" but the email names two or more checklist key terms, or one in its subject line, it goes to the attorney.
+- **Time limit:** each on-device answer has 20 seconds and a length-capped answer format; after one stricter retry (15 seconds), the email goes to the attorney instead of stalling the run.
+- **Spot-check:** when a run finishes, a random 10% of the not-responsive pile goes to the attorney.
 
 ## Cloud cost and limits
 

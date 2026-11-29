@@ -58,7 +58,7 @@ Nothing more to click in the console (step 2 set Hosting up). To deploy from you
 ## 7. Chrome: on-device model
 1. `chrome://settings/help` → update to the latest stable Chrome (the Prompt API for the web is in Chrome 148+; Firebase hybrid needs 139+). Relaunch.
 2. `chrome://flags` → search and set to **Enabled**:
-   - **Gemma 4 for Built-in AI** (the hackathon FAQ names this flag for "Gemini Nano 4"; if your Chrome doesn't show it, skip it).
+   - **Gemma 4 for Built-in AI** (the hackathon FAQ names this flag; if your Chrome doesn't show it, skip it). On our filming laptop it did not change the model: Chrome kept running Gemini Nano (`nano_v3`), and the app requests no other model. If you stay on Gemini Nano, set this flag back to **Default** before filming so the model can't switch mid-recording.
    - `#optimization-guide-on-device-model`
    - `#prompt-api-for-gemini-nano-multimodal-input` (the Firebase hybrid docs list this one)
    → **Relaunch**.

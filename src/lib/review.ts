@@ -1,11 +1,12 @@
 // The two AI call types: build the protocol (cloud) and review one email (on-device).
 import { InferenceSource, type GenerateContentResult, type GenerativeModel } from 'firebase/ai';
-import { classifyAIError, CloudStopError, describeError, withRetry } from './aiErrors';
+import { classifyAIError, CloudStopError, describeError, deviceStopped, isPerEmailDeviceFailure, withRetry } from './aiErrors';
 import { assertCloudBudget, CloudLimitError, cloudBudgetLeft, countCloudCall, recordUsage } from './cloudBudget';
-import { protocolModel, reviewModel, sampleModel } from './models';
+import { deviceReviewSchema, onDeviceParams, protocolModel, reviewModel, sampleModel, STRICT_PREFIX } from './models';
 import {
   BUDGET,
   estimateTokens,
+  keywordNet,
   maskNames,
   outsideDateRange,
   privilegeDirection,
@@ -60,6 +61,23 @@ export async function buildProtocol(matter: Matter): Promise<{ protocol: Protoco
   const r = await withRetry(() => protocolModel.generateContent(protocolInstruction + masked));
   const protocol = JSON.parse(unmask(r.response.text(), map)) as Protocol;
   return { protocol, engine: engineOf(r) };
+}
+
+/** Runs `call` with an abort signal that fires after `ms`; rejects with "timed out" if it hasn't settled. */
+async function withTimeout<T>(ms: number, call: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctl.abort();
+      reject(new Error(`On-device answer timed out after ${ms / 1000} s`));
+    }, ms);
+  });
+  try {
+    return await Promise.race([call(ctl.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Used only if a privileged result somehow has no line; neutral by design, and visibly a placeholder. */
@@ -118,25 +136,49 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
   const chunks = splitBody(email.body, BUDGET.body);
   const answers: RawAnswer[] = [];
   const engines = new Set<Engine>(base.engines);
+  const categoryIds = protocol.categories.map((c) => c.id);
+  let deviceFailure = '';
   try {
     for (let i = 0; i < chunks.length; i++) {
       const p = prompt(protocol, email, chunks[i], privileged, chunks.length > 1 ? `part ${i + 1} of ${chunks.length}` : undefined);
-      if (estimateTokens(p) > BUDGET.total) throw new Error('Prompt over on-device budget after splitting');
+      if (estimateTokens(p) > BUDGET.total) {
+        deviceFailure = 'could not fit this email in its input limit';
+        break;
+      }
       if (mayUseCloud && !lastWasDevice) waited += await paceCloud();
-      const r = mayUseCloud ? await withRetry(() => model.generateContent(p)) : await model.generateContent(p);
-      const engine = engineOf(r);
-      lastWasDevice = engine === 'ON_DEVICE';
-      engines.add(engine);
-      answers.push(JSON.parse(r.response.text()) as RawAnswer);
+      // On the device: a time limit and one stricter retry, so one email can never stall the run.
+      let answer: RawAnswer | null = null;
+      for (const strict of [false, true]) {
+        try {
+          const r = await withTimeout(strict ? 15_000 : 20_000, (signal) => {
+            onDeviceParams.promptOptions = { responseConstraint: deviceReviewSchema(categoryIds, strict), signal };
+            const text = strict ? STRICT_PREFIX + p : p;
+            return mayUseCloud ? withRetry(() => model.generateContent(text)) : model.generateContent(text);
+          });
+          const engine = engineOf(r);
+          lastWasDevice = engine === 'ON_DEVICE';
+          engines.add(engine);
+          answer = JSON.parse(r.response.text()) as RawAnswer;
+          break;
+        } catch (err) {
+          if (!isPerEmailDeviceFailure(err)) throw err;
+          deviceFailure = /timed out/i.test(String(err)) ? 'took too long to answer, twice' : /output limits/i.test(String(err)) ? 'gave an over-long answer, twice' : 'gave an unreadable answer, twice';
+        }
+      }
+      if (!answer) break;
+      answers.push(answer);
     }
   } catch (e) {
     // Problems that would hit every following cloud call (no credit, rate limit, App Check, offline) pause the run
     // instead of filling the attorney queue with errors. The email stays unreviewed, so Resume picks it up.
-    if (mayUseCloud) {
+    if (mayUseCloud && !lastWasDevice) {
       const c = classifyAIError(e);
       if (c.stopsRun) throw new CloudStopError(c);
     } else if (matter.isSample && cloudBudgetLeft() === 0) {
       throw new CloudStopError(classifyAIError(new CloudLimitError()));
+    } else {
+      // The device model itself failed (not one email): pause instead of failing every email.
+      throw new CloudStopError(deviceStopped(e));
     }
     return {
       ...base,
@@ -150,6 +192,30 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
       error: String(e),
       ms: performance.now() - t0 - waited,
     };
+  }
+
+  // Twice too slow or over-long on the same email: it goes to the attorney, never "not read".
+  if (deviceFailure && answers.length < chunks.length) {
+    return {
+      ...base,
+      responsive: 'unsure',
+      engines: [...engines],
+      needsAttorney: true,
+      attorneyReason: `The model ${deviceFailure}, so this email goes to the attorney.`,
+      reason: '',
+      ms: performance.now() - t0 - waited,
+    };
+  }
+
+  // Consistency: "no" can't come with request numbers or a hot flag. Such answers are treated as unsure.
+  let inconsistent = false;
+  for (const a of answers) {
+    a.categories = (a.categories ?? []).filter((c) => categoryIds.includes(c));
+    if (a.responsive === 'no' && (a.categories.length || a.hot)) {
+      a.responsive = 'unsure';
+      a.hot = false;
+      inconsistent = true;
+    }
   }
 
   // Merge chunk answers: yes beats unsure beats no; hot if any; first verified quote wins.
@@ -176,9 +242,21 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     result.responsive = 'unsure';
     result.needsAttorney = true;
     result.attorneyReason = 'Evidence quote not found in the email.';
+  } else if (result.responsive === 'yes' && !result.categories.length && !privileged) {
+    result.needsAttorney = true;
+    result.attorneyReason = 'Marked responsive without a request number.';
   } else if (result.responsive === 'unsure') {
     result.needsAttorney = true;
-    result.attorneyReason = 'The model was unsure.';
+    result.attorneyReason = inconsistent ? 'The model contradicted itself (not responsive, but with request numbers or hot).' : 'The model was unsure.';
+  } else if (result.responsive === 'no' && !privileged) {
+    // Keyword safety net (code, not model).
+    const terms = keywordNet(email, protocol);
+    if (terms.length) {
+      result.responsive = 'unsure';
+      result.needsAttorney = true;
+      result.keywordNet = true;
+      result.attorneyReason = `Model said not responsive, but the email mentions checklist terms: ${terms.slice(0, 4).join(', ')}.`;
+    }
   }
   if (atRisk) {
     result.needsAttorney = true;

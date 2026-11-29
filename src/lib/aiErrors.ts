@@ -8,7 +8,7 @@
 //   500/503 "overloaded" / "unavailable"                               → transient; retry
 import { CloudLimitError, CLOUD_CALL_LIMIT } from './cloudBudget';
 
-export type CloudProblem = 'guard' | 'credit' | 'rate' | 'transient' | 'appcheck' | 'setup' | 'tab-limit' | 'offline' | 'other';
+export type CloudProblem = 'device' | 'guard' | 'credit' | 'rate' | 'transient' | 'appcheck' | 'setup' | 'tab-limit' | 'offline' | 'other';
 
 export interface Classified {
   kind: CloudProblem;
@@ -147,3 +147,16 @@ export function describeError(err: unknown, fallbackTitle = 'The AI call failed.
   const c = err instanceof CloudStopError ? err.info : classifyAIError(err);
   return { title: c.kind === 'other' ? fallbackTitle : c.title, detail: c.detail };
 }
+
+/** Per-email on-device failures (too slow, over-long or malformed answer): worth one retry, then the attorney. */
+export const isPerEmailDeviceFailure = (err: unknown) =>
+  /exceeded output limits|QuotaExceeded|timed out|TimeoutError|AbortError|aborted|JSON|Unexpected (token|end)|parse/i.test(String((err as Error)?.message ?? err) + ' ' + String((err as Error)?.name ?? ''));
+
+/** The on-device model itself stopped (unavailable, evicted, crashed): pause the run rather than fail every email. */
+export const deviceStopped = (err: unknown): Classified => ({
+  kind: 'device',
+  title: 'The on-device model stopped answering.',
+  detail: `Review is paused; nothing was sent anywhere. Check that chrome://on-device-internals shows the model as ready, then press Resume. (${String((err as Error)?.message ?? err).slice(0, 140)})`,
+  stopsRun: true,
+  retryable: false,
+});

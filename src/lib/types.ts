@@ -55,6 +55,8 @@ export interface ReviewResult {
   needsAttorney: boolean;
   attorneyReason: string;
   spotCheck: boolean;
+  /** Sent to the attorney by the keyword safety net, after the model said not responsive. */
+  keywordNet?: boolean;
   ms: number;
   error?: string;
 }

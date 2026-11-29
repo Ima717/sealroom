@@ -74,13 +74,38 @@ export function splitBody(body: string, maxTokens = BUDGET.body): string[] {
 }
 
 /** Keep only the protocol categories relevant to this email, so the prompt stays inside Nano's window. */
+/**
+ * Every category goes into the prompt when it fits, so the model sees the whole checklist (keeping only
+ * categories whose key terms appear made Nano miss obvious ones). Over budget, categories whose terms
+ * appear are kept first.
+ */
 export function trimProtocol(protocol: Protocol, email: Email): Protocol {
-  const text = lower(email.subject + ' ' + email.body);
-  const hits = protocol.categories.filter((c) => c.key_terms.some((t) => t && text.includes(lower(t))));
-  let cats = hits.length ? hits : protocol.categories;
+  const hit = (c: Protocol['categories'][number]) => keyTermsIn(email, [c]).length > 0;
+  let cats = [...protocol.categories.filter(hit), ...protocol.categories.filter((c) => !hit(c))];
   const json = () => JSON.stringify({ ...protocol, categories: cats });
   while (estimateTokens(json()) > BUDGET.protocol && cats.length > 1) cats = cats.slice(0, -1);
-  return { ...protocol, categories: cats };
+  // Keep the checklist's own order for the model.
+  const keep = new Set(cats.map((c) => c.id));
+  return { ...protocol, categories: protocol.categories.filter((c) => keep.has(c.id)) };
+}
+
+const wordRe = (t: string) => new RegExp(`(^|[^a-z0-9])${t.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`);
+
+/** Checklist key terms found in an email as whole words (so "hr" doesn't match "three"). */
+export function keyTermsIn(email: Email, categories: Protocol['categories'], where: 'all' | 'subject' = 'all'): string[] {
+  const text = lower(where === 'subject' ? email.subject : email.subject + ' ' + email.body);
+  const found = new Set<string>();
+  for (const c of categories) for (const t of c.key_terms) if (t && t.trim().length > 1 && wordRe(t.trim()).test(text)) found.add(t.trim().toLowerCase());
+  return [...found];
+}
+
+/**
+ * Keyword safety net: the model said "not responsive", but the email names two or more checklist terms, or
+ * one in its subject line. Such emails go to the attorney instead of the "not responsive" pile.
+ */
+export function keywordNet(email: Email, protocol: Protocol): string[] {
+  const all = keyTermsIn(email, protocol.categories);
+  return all.length >= 2 || keyTermsIn(email, protocol.categories, 'subject').length ? all : [];
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
