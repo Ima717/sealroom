@@ -25,9 +25,9 @@ Deterministic code does what rules do better: privilege by counsel names and dom
 
 ## Run it locally
 
-Requirements: Node 20+, desktop Chrome 139+ with on-device AI available (see `CONSOLE.md` step 7 for flags and the model download).
+Requirements: Node 20+, desktop Chrome 139+ with on-device AI available (see `docs/firebase-setup.md` step 7 for flags and the model download).
 
-1. Create a Firebase project with AI Logic (Gemini Developer API) and App Check with reCAPTCHA Enterprise (step by step: `CONSOLE.md`).
+1. Create a Firebase project with AI Logic (Gemini Developer API) and App Check with reCAPTCHA Enterprise (step by step: `docs/firebase-setup.md`).
 2. The repo ships with our project's web config and reCAPTCHA site key in `src/firebase-config.ts` (public identifiers; App Check only accepts our hosted domains). To run your own copy, replace them with your project's values and change the project in `.firebaserc`.
 3. `npm ci && npm run dev`, then open `http://localhost:5173`.
 4. In development the App Check SDK prints a **debug token** in the browser console. Register it in the Firebase console (App Check → Apps → Manage debug tokens). Never commit it.
