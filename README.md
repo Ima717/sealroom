@@ -41,7 +41,7 @@ The protocol step and the cloud fallback for the sample run on the paid tier of 
 
 ## The sample case
 
-`public/sample/` holds a fictional matter, *Reyes v. Quillfield Distribution*: 200 invented emails with labels set when each email was written. All people, companies and domains are invented (`.example` is a reserved domain). Regenerate with `node scripts/gen-sample.mjs`.
+`public/sample/` holds a fictional matter, *Reyes v. Quillfield Distribution*: 200 invented emails and an answer key we wrote for them (each label set when the email was written, not by independent reviewers). All people, companies and domains are invented (`.example` is a reserved domain). Regenerate with `node scripts/gen-sample.mjs`.
 
 ## What it is not
 

@@ -283,7 +283,7 @@ export default function App() {
             <div className="cards">
               <button className="card featured" onClick={startSample}>
                 <b>Try the sample case</b>
-                <span>A fictional wage-and-hour matter with 200 invented emails and hand labels, so you can see accuracy.</span>
+                <span>A fictional wage-and-hour matter with 200 invented emails and the answer key we wrote for them, so you can see accuracy.</span>
               </button>
               <button className="card" onClick={startNew}>
                 <b>New matter</b>
@@ -647,7 +647,7 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
           {s.matter.isSample && <div><b>{pct(m.privilegedRecall)}</b><span>privileged caught</span></div>}
           <div><b>{pct(m.attorneyShare)}</b><span>sent to the attorney</span></div>
           <div><b>{perHour(s, m.secondsPerEmail)}</b><span>emails per hour (manual: 50–60)</span></div>
-          <p className="muted small">{s.matter.isSample ? `Measured on all ${m.n} sample emails reviewed, against their hand labels.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue, so read it together with the share sent to the attorney. Emails per hour is measured on the clock over the whole run.</p>
+          <p className="muted small">{s.matter.isSample ? `Measured on all ${m.n} sample emails reviewed, against the answer key we wrote for this fictional set.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue, so read it together with the share sent to the attorney. Emails per hour is measured on the clock over the whole run.</p>
         </div>
       )}
       {m && !mUsable && <p className="callout soft">No emails were read, so there is no accuracy to show.</p>}

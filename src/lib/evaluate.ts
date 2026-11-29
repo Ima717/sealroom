@@ -1,4 +1,4 @@
-// Accuracy against known labels: the bundled sample's hand labels, or a real matter's canaries.
+// Accuracy against known labels: the answer key we wrote for the bundled fictional sample, or a real matter's canaries.
 import type { GoldLabel, ReviewResult } from './types';
 
 export interface Metrics {
