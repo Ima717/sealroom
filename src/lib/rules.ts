@@ -1,0 +1,104 @@
+// Deterministic parts of the review: privilege rule, token estimate and splitting, quote check,
+// placeholder masking. No model involved, so these are exact and explainable.
+import type { Email, Matter, Protocol } from './types';
+
+const lower = (s: string) => s.toLowerCase();
+
+/** Privileged if any participant is our counsel (by name or email domain). */
+export function privilegeRule(email: Email, matter: Matter): { privileged: boolean; atRisk: boolean } {
+  const participants = [email.from, ...email.to, ...email.cc].map(lower);
+  const isCounsel = (p: string) =>
+    matter.counselDomains.some((d) => d && p.includes('@' + lower(d))) ||
+    matter.counselNames.some((n) => n && p.includes(lower(n)));
+  const counselInvolved = participants.some(isCounsel);
+  // A counsel email forwarded to an outside address may have lost privilege: a human decides.
+  const forwarded = /^\s*(fwd?|fw):/i.test(email.subject) || /-{2,}\s*forwarded message/i.test(email.body);
+  const mentionsCounselInBody = matter.counselDomains.some((d) => d && lower(email.body).includes('@' + lower(d)));
+  const recipientsAllCounselOrClient = [...email.to, ...email.cc].every((p) => isCounsel(lower(p)));
+  if (counselInvolved) return { privileged: true, atRisk: false };
+  if (forwarded && mentionsCounselInBody && !recipientsAllCounselOrClient) return { privileged: true, atRisk: true };
+  return { privileged: false, atRisk: false };
+}
+
+/** countTokens is not available in hybrid mode, so we estimate: ~3.5 characters per token for English. */
+export const estimateTokens = (s: string) => Math.ceil(s.length / 3.5);
+
+export const BUDGET = { protocol: 1200, body: 3500, total: 6000 };
+
+/** Split a long body at paragraph boundaries so each chunk fits the on-device budget. */
+export function splitBody(body: string, maxTokens = BUDGET.body): string[] {
+  if (estimateTokens(body) <= maxTokens) return [body];
+  const paras = body.split(/\n\s*\n/);
+  const chunks: string[] = [];
+  let cur = '';
+  for (const p of paras) {
+    const next = cur ? cur + '\n\n' + p : p;
+    if (estimateTokens(next) > maxTokens && cur) {
+      chunks.push(cur);
+      cur = p;
+    } else cur = next;
+  }
+  if (cur) chunks.push(cur);
+  // A single giant paragraph: hard-split by characters.
+  return chunks.flatMap((c) => {
+    if (estimateTokens(c) <= maxTokens) return [c];
+    const size = Math.floor(maxTokens * 3.5);
+    const parts: string[] = [];
+    for (let i = 0; i < c.length; i += size) parts.push(c.slice(i, i + size));
+    return parts;
+  });
+}
+
+/** Keep only the protocol categories relevant to this email, so the prompt stays inside Nano's window. */
+export function trimProtocol(protocol: Protocol, email: Email): Protocol {
+  const text = lower(email.subject + ' ' + email.body);
+  const hits = protocol.categories.filter((c) => c.key_terms.some((t) => t && text.includes(lower(t))));
+  let cats = hits.length ? hits : protocol.categories;
+  const json = () => JSON.stringify({ ...protocol, categories: cats });
+  while (estimateTokens(json()) > BUDGET.protocol && cats.length > 1) cats = cats.slice(0, -1);
+  return { ...protocol, categories: cats };
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+
+/** The model's quote must appear verbatim (after whitespace/quote normalisation) in the email. */
+export function quoteVerified(quote: string, email: Email): boolean {
+  const q = norm(quote);
+  if (q.length < 6) return false;
+  return norm(email.subject + ' ' + email.body).includes(q);
+}
+
+/** Replace hidden names with stable placeholders before anything is sent to the cloud. */
+export function maskNames(text: string, hiddenNames: string[]): { masked: string; map: Record<string, string> } {
+  const map: Record<string, string> = {};
+  let masked = text;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const names = hiddenNames.filter(Boolean);
+  // Full names first, then each distinctive word of a name (e.g. a surname on its own), same placeholder.
+  const terms: { term: string; ph: string }[] = [];
+  names.forEach((name, i) => {
+    const ph = `[NAME_${i + 1}]`;
+    map[ph] = name;
+    terms.push({ term: name, ph });
+    name.split(/\s+/).filter((w) => w.length >= 3 && /^[A-Z]/.test(w) && !/^(Inc|Ltd|LLC|Co|The)\.?$/.test(w)).forEach((w) => terms.push({ term: w, ph }));
+  });
+  terms
+    .sort((a, b) => b.term.length - a.term.length)
+    .forEach(({ term, ph }) => {
+      masked = masked.replace(new RegExp(`\\b${esc(term)}\\b`, 'g'), ph);
+    });
+  return { masked, map };
+}
+
+export function unmask(text: string, map: Record<string, string>): string {
+  return Object.entries(map).reduce((t, [ph, name]) => t.split(ph).join(name), text);
+}
+
+/** Outside the protocol's global date range → not responsive by rule (no model call needed). */
+export function outsideDateRange(email: Email, protocol: Protocol): boolean {
+  const d = Date.parse(email.date);
+  const from = Date.parse(protocol.global_date_from);
+  const to = Date.parse(protocol.global_date_to);
+  if (Number.isNaN(d) || Number.isNaN(from) || Number.isNaN(to)) return false;
+  return d < from || d > to + 864e5;
+}

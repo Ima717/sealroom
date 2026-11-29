@@ -1,0 +1,158 @@
+// The two AI call types: build the protocol (cloud) and review one email (on-device).
+import { InferenceSource, type GenerateContentResult, type GenerativeModel } from 'firebase/ai';
+import { protocolModel, reviewModel, sampleModel } from './models';
+import {
+  BUDGET,
+  estimateTokens,
+  maskNames,
+  outsideDateRange,
+  privilegeRule,
+  quoteVerified,
+  splitBody,
+  trimProtocol,
+  unmask,
+} from './rules';
+import type { Email, Engine, Matter, Protocol, ReviewResult } from './types';
+
+const engineOf = (r: GenerateContentResult): Engine =>
+  r.response.inferenceSource === InferenceSource.ON_DEVICE ? 'ON_DEVICE' : 'IN_CLOUD';
+
+/** Exactly what call A will send: the requests and issue summary with hidden names replaced. */
+export function protocolPayload(matter: Matter) {
+  const raw = `DOCUMENT REQUESTS\n${matter.requests.trim()}\n\nCASE ISSUES\n${matter.issues.trim()}`;
+  return maskNames(raw, matter.hiddenNames);
+}
+
+const protocolInstruction =
+  'You are helping a litigation team prepare a first-pass document review. Turn the document requests below into a review protocol: ' +
+  'one category per request (id like "R1"), with a plain definition, include/exclude examples, key terms an email might contain (single words or short phrases, lower case), ' +
+  'and the date range (ISO dates; use the global range if a request has none). Add hot indicators: kinds of statements that would be especially strong evidence. ' +
+  'Placeholders like [NAME_1] stand for real names; keep them as they are.\n\n';
+
+export async function buildProtocol(matter: Matter, retries = 3): Promise<{ protocol: Protocol; engine: Engine }> {
+  const { masked, map } = protocolPayload(matter);
+  let lastErr: unknown;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const r = await protocolModel.generateContent(protocolInstruction + masked);
+      const protocol = JSON.parse(unmask(r.response.text(), map)) as Protocol;
+      return { protocol, engine: engineOf(r) };
+    } catch (e) {
+      lastErr = e;
+      const msg = String(e);
+      if (!/429|503|unavailable|overloaded/i.test(msg) || i === retries) break;
+      await new Promise((res) => setTimeout(res, 1000 * 2 ** i));
+    }
+  }
+  throw lastErr;
+}
+
+interface RawAnswer {
+  responsive: 'yes' | 'no' | 'unsure';
+  categories: string[];
+  hot: boolean;
+  evidence_quote: string;
+  privilege_log_line: string;
+  reason: string;
+}
+
+function prompt(protocol: Protocol, email: Email, chunk: string, privileged: boolean, part?: string) {
+  return [
+    `REVIEW PROTOCOL\n${JSON.stringify(trimProtocol(protocol, email))}`,
+    `EMAIL${part ? ` (${part})` : ''}${privileged ? ' — PRIVILEGED (communication with our counsel)' : ''}`,
+    `Date: ${email.date}\nFrom: ${email.from}\nTo: ${email.to.join(', ')}\nSubject: ${email.subject}\n\n${chunk}`,
+  ].join('\n\n');
+}
+
+/**
+ * Review one email. For client matters this uses reviewModel (ONLY_ON_DEVICE): it never falls back to the cloud.
+ * For the fictional sample it uses sampleModel (PREFER_ON_DEVICE).
+ */
+export async function reviewEmail(email: Email, matter: Matter, protocol: Protocol, sampleSpotRate = 0.1): Promise<ReviewResult> {
+  const t0 = performance.now();
+  const model: GenerativeModel = matter.isSample ? sampleModel : reviewModel;
+  const { privileged, atRisk } = privilegeRule(email, matter);
+  const base: ReviewResult = {
+    id: email.id,
+    responsive: 'no',
+    categories: [],
+    hot: false,
+    privileged,
+    atRisk,
+    evidenceQuote: '',
+    quoteVerified: false,
+    privilegeLogLine: '',
+    reason: '',
+    engines: privileged ? ['RULE'] : [],
+    needsAttorney: false,
+    attorneyReason: '',
+    spotCheck: false,
+    ms: 0,
+  };
+
+  if (outsideDateRange(email, protocol) && !privileged) {
+    return { ...base, reason: 'Outside the requested date range (rule).', engines: ['RULE'], ms: performance.now() - t0 };
+  }
+
+  const chunks = splitBody(email.body, BUDGET.body);
+  const answers: RawAnswer[] = [];
+  const engines = new Set<Engine>(base.engines);
+  try {
+    for (let i = 0; i < chunks.length; i++) {
+      const p = prompt(protocol, email, chunks[i], privileged, chunks.length > 1 ? `part ${i + 1} of ${chunks.length}` : undefined);
+      if (estimateTokens(p) > BUDGET.total) throw new Error('Prompt over on-device budget after splitting');
+      const r = await model.generateContent(p);
+      engines.add(engineOf(r));
+      answers.push(JSON.parse(r.response.text()) as RawAnswer);
+    }
+  } catch (e) {
+    return {
+      ...base,
+      responsive: 'unsure',
+      engines: [...engines],
+      needsAttorney: true,
+      attorneyReason: 'Model error: ' + String(e).slice(0, 120),
+      error: String(e),
+      ms: performance.now() - t0,
+    };
+  }
+
+  // Merge chunk answers: yes beats unsure beats no; hot if any; first verified quote wins.
+  const responsive = answers.some((a) => a.responsive === 'yes') ? 'yes' : answers.some((a) => a.responsive === 'unsure') ? 'unsure' : 'no';
+  const categories = [...new Set(answers.flatMap((a) => a.categories ?? []))];
+  const hot = answers.some((a) => a.hot);
+  const quoted = answers.map((a) => a.evidence_quote).find((q) => q && quoteVerified(q, email)) ?? answers.find((a) => a.evidence_quote)?.evidence_quote ?? '';
+  const verified = quoted ? quoteVerified(quoted, email) : false;
+  const result: ReviewResult = {
+    ...base,
+    responsive,
+    categories,
+    hot,
+    evidenceQuote: quoted,
+    quoteVerified: verified,
+    privilegeLogLine: privileged ? answers.find((a) => a.privilege_log_line)?.privilege_log_line ?? '' : '',
+    reason: answers.map((a) => a.reason).filter(Boolean)[0] ?? '',
+    engines: [...engines],
+    ms: performance.now() - t0,
+  };
+
+  // Safety rules (code, not model).
+  if (result.responsive === 'yes' && !verified) {
+    result.responsive = 'unsure';
+    result.needsAttorney = true;
+    result.attorneyReason = 'Evidence quote not found in the email.';
+  } else if (result.responsive === 'unsure') {
+    result.needsAttorney = true;
+    result.attorneyReason = 'The model was unsure.';
+  }
+  if (atRisk) {
+    result.needsAttorney = true;
+    result.attorneyReason = 'Counsel email forwarded outside: privilege may be at risk.';
+  }
+  if (result.responsive === 'no' && !privileged && Math.random() < sampleSpotRate) {
+    result.spotCheck = true;
+    result.needsAttorney = true;
+    result.attorneyReason = 'Random spot-check of the not-responsive pile.';
+  }
+  return result;
+}

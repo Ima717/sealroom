@@ -1,0 +1,11 @@
+From: Cartwheel Store <orders@cartwheel-store.example>
+To: Dana Reyes <dana.reyes@mailbox.example>
+Date: Tue, 24 Jun 2025 18:09:23 +0000
+Subject: Your order has shipped
+Message-ID: <200@reyes-sample.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Good news, your order of 2 items has shipped and should arrive in 3-5 days.
+
+

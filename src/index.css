@@ -1,0 +1,39 @@
+:root {
+  --ink: #1e2430;
+  --ink-2: #4a5263;
+  --ink-3: #737b8c;
+  --paper: #ffffff;
+  --desk: #eef1f4;
+  --rule: #d5dbe3;
+  --manila: #ecdcaa;
+  --manila-ink: #5b4a17;
+  --local: #1d6b53;
+  --local-bg: #e3f1ec;
+  --cloud: #3a5a98;
+  --cloud-bg: #e7edf8;
+  --stamp: #a3262e;
+  --stamp-bg: #f8e9ea;
+  --hot: #9a5a00;
+  --hot-bg: #fbf0dc;
+  --brief: 'Century Schoolbook', 'Century Schoolbook L', 'TeX Gyre Schola', 'New Century Schoolbook', Georgia, serif;
+  --ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--ui);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--desk);
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+h1, h2, h3 { font-family: var(--brief); font-weight: 700; line-height: 1.2; margin: 0; color: var(--ink); }
+h1 { font-size: 2.1rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0.5rem 0; }
+code { font-size: 0.85em; background: rgba(30, 36, 48, 0.06); padding: 1px 5px; border-radius: 4px; }
+button { font: inherit; cursor: pointer; }
+input, textarea { font: inherit; color: var(--ink); }
+:focus-visible { outline: 3px solid #7aa6e8; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

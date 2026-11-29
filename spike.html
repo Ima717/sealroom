@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>On-device spike: 30 sample emails</title>
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem; max-width: 980px; color: #1d1d1f; }
+      button { font: inherit; padding: .5rem 1rem; border-radius: 8px; border: 1px solid #888; background: #fff; cursor: pointer; }
+      table { border-collapse: collapse; width: 100%; margin-top: 1rem; font-size: 12.5px; }
+      td, th { border-bottom: 1px solid #ddd; padding: 4px 6px; text-align: left; vertical-align: top; }
+      .ok { color: #0a7a3d; } .bad { color: #b3261e; } .muted { color: #666; }
+      #summary { font-weight: 600; margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>On-device spike</h1>
+    <p class="muted">Runs 30 fictional sample emails through Gemini Nano on this laptop (Firebase AI Logic, ONLY_ON_DEVICE) with the fixed sample protocol. No cloud calls. Measures accuracy against the sample's labels and seconds per email.</p>
+    <p id="status">Checking the on-device model…</p>
+    <button id="prepare">1. Prepare on-device model</button>
+    <button id="run" disabled>2. Run 30 emails</button>
+    <div id="summary"></div>
+    <table><thead><tr><th>Email</th><th>Gold</th><th>Nano</th><th>Quote verified</th><th>Engine</th><th>Seconds</th><th>Reason / error</th></tr></thead><tbody id="rows"></tbody></table>
+    <script type="module" src="/src/spike.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+# Privy: private first-pass review
+
+**The cloud reads the request. Your laptop reads the client.**
+
+Privy helps attorneys and paralegals in employment cases (legal-aid clinics and small plaintiff firms) do the first pass over a client's own emails before responding to the other side's document requests. The requests go once to Gemini in the cloud and become a review checklist. Every client email is then read by Gemini Nano inside Chrome, on the laptop, through Firebase AI Logic hybrid inference. Client documents never leave the machine.
+
+Built for #BuildHybridAI 2026 (Firebase AI Logic hybrid inference, Web/Chrome).
+
+## How Firebase AI Logic is used
+
+Three `GenerativeModel` instances, one per configuration (`src/lib/models.ts`):
+
+| Call | Mode | Model | Reads | Why |
+|---|---|---|---|---|
+| Build the review checklist | `ONLY_IN_CLOUD` | `gemini-3.8-flash` | The other side's document requests, names replaced with placeholders, shown to the user before sending | Long legal text, needs the stronger model; no client documents |
+| Write practice emails ("canaries") | `ONLY_IN_CLOUD` | `gemini-3.8-flash` | The same masked requests | Fictional labelled emails, mixed unseen into each client run to measure accuracy on that matter |
+| Review one **client** email | `ONLY_ON_DEVICE` | Gemini Nano (Chrome) | One client email + the relevant part of the checklist | Client confidences stay on the laptop; hundreds of calls at no cost; works offline. `ONLY_ON_DEVICE` never falls back to the cloud (before the model is ready it waits or throws), whereas `PREFER_ON_DEVICE` would quietly use the cloud |
+| Review one **sample** email | `PREFER_ON_DEVICE` | Nano, else `gemini-3.5-flash-lite` | The bundled fictional sample | So anyone can try the full flow without Nano; results are labelled with the engine that answered |
+
+Every AI result shows which engine produced it, read from `response.inferenceSource`. Structured output is used on both sides (`responseConstraint` on-device, `responseSchema` / `responseJsonSchema` in the cloud).
+
+Deterministic code does what rules do better: privilege by counsel names and domains, a verbatim check of every evidence quote (no match → attorney queue), a 10% spot-check of the not-responsive pile, token estimates and splitting (countTokens isn't available in hybrid mode), and a leak guard that blocks any outgoing request containing a 6-word run of client text.
+
+## Run it locally
+
+Requirements: Node 20+, desktop Chrome 139+ with on-device AI available (see `CONSOLE.md` step 7 for flags and the model download).
+
+1. Create a Firebase project with AI Logic (Gemini Developer API) and App Check with reCAPTCHA Enterprise (step by step: `CONSOLE.md`).
+2. Put your web app's config and reCAPTCHA site key in `src/firebase-config.ts`. These are public identifiers.
+3. `npm ci && npm run dev`, then open `http://localhost:5173`.
+4. In development the App Check SDK prints a **debug token** in the browser console. Register it in the Firebase console (App Check → Apps → Manage debug tokens). Never commit it.
+5. `spike.html` runs 30 sample emails through Nano and reports accuracy and seconds per email.
+
+Deploy: `npm run build && firebase deploy --only hosting`.
+
+## The sample case
+
+`public/sample/` holds a fictional matter, *Reyes v. Quillfield Distribution*: 200 invented emails with labels set when each email was written. All people, companies and domains are invented (`.example` is a reserved domain). Regenerate with `node scripts/gen-sample.mjs`.
+
+## What it is not
+
+Privy produces drafts for a lawyer to check. It does not give legal advice, decide what is produced, or replace attorney review; exports require an attorney's sign-off. Attachments are flagged for a person, not read.
+
+## License
+
+Apache-2.0. See `LICENSE`.

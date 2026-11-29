@@ -1,0 +1,20 @@
+From: Gail Mercer <g.mercer@quillfield-dist.example>
+To: Dana Reyes <dana.reyes@mailbox.example>
+Date: Fri, 20 Mar 2026 10:00:00 +0000
+Subject: Warning letter (signed copy)
+Message-ID: <005@reyes-sample.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b-005"
+
+--b-005
+Content-Type: text/plain; charset=utf-8
+
+Attached is the signed copy of your written warning for your records.
+
+--b-005
+Content-Type: application/octet-stream; name="warning-letter.pdf"
+Content-Disposition: attachment; filename="warning-letter.pdf"
+Content-Transfer-Encoding: base64
+
+cGxhY2Vob2xkZXIgYXR0YWNobWVudCBmb3IgdGhlIGZpY3Rpb25hbCBzYW1wbGU=
+--b-005--

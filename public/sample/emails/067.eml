@@ -1,0 +1,20 @@
+From: Dana Reyes <dana.reyes@mailbox.example>
+To: Priya Shah <pshah@corvane-law.example>
+Date: Sun, 01 Mar 2026 12:00:00 +0000
+Subject: Timesheet photos
+Message-ID: <067@reyes-sample.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b-067"
+
+--b-067
+Content-Type: text/plain; charset=utf-8
+
+Priya, attached are the photos of the timesheets I mentioned.
+
+--b-067
+Content-Type: application/octet-stream; name="timesheet-photos.jpg"
+Content-Disposition: attachment; filename="timesheet-photos.jpg"
+Content-Transfer-Encoding: base64
+
+cGxhY2Vob2xkZXIgYXR0YWNobWVudCBmb3IgdGhlIGZpY3Rpb25hbCBzYW1wbGU=
+--b-067--

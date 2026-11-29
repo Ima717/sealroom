@@ -1,0 +1,1766 @@
+[
+ {
+  "id": "001.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "002.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "003.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "004.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "005.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "006.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "007.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "008.eml",
+  "responsive": true,
+  "categories": [
+   "R3",
+   "R4",
+   "R5"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "009.eml",
+  "responsive": true,
+  "categories": [
+   "R1",
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false,
+  "borderline": true
+ },
+ {
+  "id": "010.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "011.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "012.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "013.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "014.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "015.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "016.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "017.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "018.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "019.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "020.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "021.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "022.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "023.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "024.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "025.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "026.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "027.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "028.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "029.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "030.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "031.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "032.eml",
+  "responsive": true,
+  "categories": [
+   "R1",
+   "R5"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "033.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "034.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "035.eml",
+  "responsive": true,
+  "categories": [
+   "R1",
+   "R2"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "036.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "037.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "038.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "039.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "040.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "041.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "042.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "043.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "044.eml",
+  "responsive": true,
+  "categories": [
+   "R2",
+   "R4",
+   "R5"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "045.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "046.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "047.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "048.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "049.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "050.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "051.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "052.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "053.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "054.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "055.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "056.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "057.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "058.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "059.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "060.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "061.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "062.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "063.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": true
+ },
+ {
+  "id": "064.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "065.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "066.eml",
+  "responsive": true,
+  "categories": [
+   "R1",
+   "R2"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "067.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "068.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "069.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "070.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "071.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "072.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "073.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "074.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "075.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "076.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "077.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "078.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "079.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "080.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "081.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "082.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "083.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "084.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "085.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "086.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "087.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "088.eml",
+  "responsive": true,
+  "categories": [
+   "R4",
+   "R5"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "089.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "090.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "091.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "092.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "093.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "094.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "095.eml",
+  "responsive": true,
+  "categories": [
+   "R4",
+   "R5"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "096.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "097.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "098.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "099.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "100.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "101.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "102.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "103.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "104.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "105.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "106.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "107.eml",
+  "responsive": true,
+  "categories": [
+   "R1",
+   "R2"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "108.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "109.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "110.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "111.eml",
+  "responsive": true,
+  "categories": [
+   "R1",
+   "R2"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "112.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "113.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "114.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "115.eml",
+  "responsive": true,
+  "categories": [
+   "R1",
+   "R2"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "116.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "117.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "118.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "119.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "120.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "121.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "122.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "123.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "124.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "125.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "126.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "127.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "128.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": true
+ },
+ {
+  "id": "129.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "130.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "131.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "132.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "133.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "134.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "135.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "136.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "137.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "138.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "139.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "140.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "141.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "142.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "143.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "144.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "145.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "146.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "147.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "148.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "149.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "150.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "151.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "152.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "153.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "154.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "155.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "156.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "157.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "158.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "159.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "160.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "161.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "162.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "163.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "164.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "165.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "166.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "167.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "168.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "169.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "170.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "171.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "172.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "173.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "174.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "175.eml",
+  "responsive": true,
+  "categories": [
+   "R3"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "176.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "177.eml",
+  "responsive": true,
+  "categories": [
+   "R5"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "178.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "179.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "180.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "181.eml",
+  "responsive": true,
+  "categories": [],
+  "hot": false,
+  "privileged": true,
+  "at_risk": false
+ },
+ {
+  "id": "182.eml",
+  "responsive": true,
+  "categories": [
+   "R1",
+   "R2"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "183.eml",
+  "responsive": true,
+  "categories": [
+   "R3",
+   "R4"
+  ],
+  "hot": true,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "184.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "185.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "186.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "187.eml",
+  "responsive": true,
+  "categories": [
+   "R2"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "188.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "189.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "190.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "191.eml",
+  "responsive": true,
+  "categories": [
+   "R4"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "192.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "193.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "194.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "195.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "196.eml",
+  "responsive": true,
+  "categories": [
+   "R1"
+  ],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "197.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "198.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "199.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ },
+ {
+  "id": "200.eml",
+  "responsive": false,
+  "categories": [],
+  "hot": false,
+  "privileged": false,
+  "at_risk": false
+ }
+]
