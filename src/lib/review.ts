@@ -8,6 +8,8 @@ import {
   estimateTokens,
   maskNames,
   outsideDateRange,
+  privilegeDirection,
+  privilegeLogLine,
   privilegeRule,
   quoteVerified,
   splitBody,
@@ -60,8 +62,8 @@ export async function buildProtocol(matter: Matter): Promise<{ protocol: Protoco
   return { protocol, engine: engineOf(r) };
 }
 
-/** Used when the model gives no privilege-log line; neutral by design, and visibly a placeholder. */
-export const FALLBACK_LOG_LINE = 'Confidential email between client and counsel. Description to be completed by the attorney.';
+/** Used only if a privileged result somehow has no line; neutral by design, and visibly a placeholder. */
+export const FALLBACK_LOG_LINE = privilegeLogLine('Email between client and counsel', undefined);
 
 interface RawAnswer {
   responsive: 'yes' | 'no' | 'unsure';
@@ -84,7 +86,7 @@ function prompt(protocol: Protocol, email: Email, chunk: string, privileged: boo
  * Review one email. For client matters this uses reviewModel (ONLY_ON_DEVICE): it never falls back to the cloud.
  * For the fictional sample it uses sampleModel (PREFER_ON_DEVICE).
  */
-export async function reviewEmail(email: Email, matter: Matter, protocol: Protocol, sampleSpotRate = 0.1): Promise<ReviewResult> {
+export async function reviewEmail(email: Email, matter: Matter, protocol: Protocol): Promise<ReviewResult> {
   const t0 = performance.now();
   // Once this tab's cloud allowance is used up, the sample also runs on-device only (no cloud fallback).
   const model: GenerativeModel = matter.isSample && cloudBudgetLeft() > 0 ? sampleModel : reviewModel;
@@ -99,7 +101,7 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     atRisk,
     evidenceQuote: '',
     quoteVerified: false,
-    privilegeLogLine: '',
+    privilegeLogLine: privileged ? privilegeLogLine(privilegeDirection(email, matter, atRisk), undefined) : '',
     reason: '',
     engines: privileged ? ['RULE'] : [],
     needsAttorney: false,
@@ -163,7 +165,7 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     hot,
     evidenceQuote: quoted,
     quoteVerified: verified,
-    privilegeLogLine: privileged ? answers.find((a) => a.privilege_log_line?.trim())?.privilege_log_line?.trim() || FALLBACK_LOG_LINE : '',
+    privilegeLogLine: privileged ? privilegeLogLine(privilegeDirection(email, matter, atRisk), answers.find((a) => a.privilege_log_line?.trim())?.privilege_log_line) : '',
     reason: answers.map((a) => a.reason).filter(Boolean)[0] ?? '',
     engines: [...engines],
     ms: performance.now() - t0 - waited,
@@ -182,10 +184,21 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     result.needsAttorney = true;
     result.attorneyReason = 'Counsel email forwarded outside: privilege may be at risk.';
   }
-  if (result.responsive === 'no' && !privileged && Math.random() < sampleSpotRate) {
-    result.spotCheck = true;
-    result.needsAttorney = true;
-    result.attorneyReason = 'Random spot-check of the not-responsive pile.';
-  }
   return result;
 }
+
+/**
+ * Spot-check: once a run is complete, exactly 10% (rounded up) of the not-responsive pile, picked at random,
+ * goes to the attorney queue. Done at the end so the share is exact, not left to chance per email.
+ * Returns the ids to flag (empty if the pile already has its share).
+ */
+export function pickSpotChecks(results: ReviewResult[], rate = SPOT_CHECK_RATE): string[] {
+  const pile = results.filter((r) => r.responsive === 'no' && !r.privileged && !r.error && !r.needsAttorney);
+  const already = results.filter((r) => r.spotCheck).length;
+  const want = Math.ceil((pile.length + already) * rate) - already;
+  if (want <= 0) return [];
+  const shuffled = pile.map((r) => ({ r, k: Math.random() })).sort((a, b) => a.k - b.k).map((x) => x.r);
+  return shuffled.slice(0, want).map((r) => r.id);
+}
+
+export const SPOT_CHECK_RATE = 0.1;

@@ -54,3 +54,9 @@ export function recordUsage(u?: { promptTokenCount?: number; candidatesTokenCoun
   usage.output += (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0);
 }
 export const cloudUsage = (): CloudUsage => ({ ...usage });
+/** Start counting from a matter's saved usage (or zero), so the figure is per matter and survives a reload. */
+export function setUsage(u?: CloudUsage) {
+  usage.calls = u?.calls ?? 0;
+  usage.input = u?.input ?? 0;
+  usage.output = u?.output ?? 0;
+}

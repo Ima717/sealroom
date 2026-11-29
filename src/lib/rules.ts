@@ -20,6 +20,30 @@ export function privilegeRule(email: Email, matter: Matter): { privileged: boole
   return { privileged: false, atRisk: false };
 }
 
+/** Who wrote to whom, from the headers, for the privilege log. The mailbox is the client's. */
+export function privilegeDirection(email: Email, matter: Matter, atRisk: boolean): string {
+  if (atRisk) return "Email from client forwarding counsel's communication to a non-counsel recipient";
+  const isCounsel = (p: string) =>
+    matter.counselDomains.some((d) => d && lower(p).includes('@' + lower(d))) || matter.counselNames.some((n) => n && lower(p).includes(lower(n)));
+  return isCounsel(email.from) ? 'Email from counsel to client' : 'Email from client to counsel';
+}
+
+const PLACEHOLDER_TOPIC = 'regarding the representation (description to be completed by the attorney)';
+export const isPlaceholderLine = (line: string) => line.includes('to be completed by the attorney');
+
+/** One consistent privilege-log line: "<direction> regarding <topic>." No dates (the Date column has them), no names. */
+export function privilegeLogLine(direction: string, topic: string | undefined): string {
+  let t = (topic ?? '').trim().replace(/\.+$/, '');
+  t = t.replace(/\b(on |dated )?(\d{4}-\d{2}-\d{2}|\d{1,2} [A-Z][a-z]{2,8} \d{4}|[A-Z][a-z]{2,8} \d{1,2},? \d{4})\b/g, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/[\s,;:.]+$/, '');
+  const i = t.toLowerCase().indexOf('regarding ');
+  const re = t.search(/\bre:\s*/i);
+  if (i >= 0) t = 'regarding ' + t.slice(i + 'regarding '.length);
+  else if (re >= 0) t = 'regarding ' + t.slice(re).replace(/^re:\s*/i, '');
+  else if (t) t = 'regarding ' + t.charAt(0).toLowerCase() + t.slice(1);
+  return `${direction} ${t || PLACEHOLDER_TOPIC}.`;
+}
+
 /** countTokens is not available in hybrid mode, so we estimate: ~3.5 characters per token for English. */
 export const estimateTokens = (s: string) => Math.ceil(s.length / 3.5);
 

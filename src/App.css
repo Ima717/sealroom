@@ -9,8 +9,8 @@
 .chip { font-size: 0.8rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: var(--desk); color: var(--ink-2); border: 1px solid var(--rule); }
 .chip b { color: var(--local); }
 .chip.device.ready { background: var(--local-bg); color: var(--local); border-color: #b9dccf; }
+.chip.device.unsupported, .chip.device.checking { background: var(--desk); color: var(--ink-2); border-color: var(--rule); }
 .chip.device.downloading { background: var(--hot-bg); color: var(--hot); border-color: #ecd3a6; }
-.chip.device.unsupported { background: var(--stamp-bg); color: var(--stamp); border-color: #e9c4c7; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .dot.on { background: var(--local); }
 .dot.off { background: var(--stamp); }
@@ -174,3 +174,5 @@ mark { background: #fde9b6; padding: 0 2px; }
 .callout.error-soft { background: var(--stamp-bg); color: var(--stamp); border-color: #e9c4c7; }
 .bad { color: var(--stamp); }
 .ok { color: var(--local); }
+.callout.info { background: var(--cloud-bg); color: var(--ink); border-color: #c9d6ee; }
+.primary.danger { background: var(--stamp); border-color: var(--stamp); }

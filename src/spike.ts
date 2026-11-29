@@ -42,7 +42,7 @@ runBtn.addEventListener('click', async () => {
   for (const id of ids) {
     const raw = await (await fetch(`/sample/emails/${id}`)).text();
     const email = await parseEml(raw, id);
-    const r = await reviewEmail(email, matter, sampleProtocol, 0);
+    const r = await reviewEmail(email, matter, sampleProtocol);
     results.push(r);
     const g = labels.find((l) => l.id === id)!;
     const goldTxt = g.privileged ? 'privileged' : g.responsive ? `resp ${g.categories.join(',')}${g.hot ? ' HOT' : ''}` : 'no';

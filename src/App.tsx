@@ -7,10 +7,11 @@ import { checkDevice, prepareDevice, type DeviceStatus } from './lib/device';
 import { parseEml, parseFiles } from './lib/eml';
 import { evaluate } from './lib/evaluate';
 import { installLeakGuard, leakEvents, leakStats, onLeakStats, protectText } from './lib/leakGuard';
-import { buildProtocol, FALLBACK_LOG_LINE, protocolPayload, reviewEmail } from './lib/review';
+import { buildProtocol, FALLBACK_LOG_LINE, pickSpotChecks, protocolPayload, reviewEmail, SPOT_CHECK_RATE } from './lib/review';
+import { isPlaceholderLine } from './lib/rules';
 import { describeError } from './lib/aiErrors';
-import { cloudUsage } from './lib/cloudBudget';
-import { clearSession, loadSession, saveSession, type Session } from './lib/store';
+import { cloudUsage, setUsage } from './lib/cloudBudget';
+import { clearSession, dropStaleSessions, loadSession, saveSession, type Session } from './lib/store';
 import type { Engine, GoldLabel, Matter, ReviewResult } from './lib/types';
 import { sampleMatter, sampleProtocol } from './sampleProtocol';
 
@@ -32,6 +33,15 @@ const emptyMatter = (): Matter => ({ name: '', counselNames: [], counselDomains:
 const newSession = (matter: Matter): Session => ({ matter, protocol: null, protocolEngine: null, emails: [], canaryLabels: [], queue: [], results: {}, overrides: {}, unreadable: [], signedOff: false });
 const splitList = (s: string) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
+/** " · about N min left", from this run's own pace (shown after a few emails). */
+const eta = (clock: { t0: number; done0: number } | null, done: number, total: number, running: boolean) => {
+  if (!running || !clock) return '';
+  const n = done - clock.done0;
+  if (n < 6) return ' · estimating time left…';
+  const left = ((performance.now() - clock.t0) / n) * (total - done) / 1000;
+  return left < 60 ? ` · under a minute left` : ` · about ${Math.round(left / 60)} min left`;
+};
+
 /** Emails per hour from the run's wall-clock time (falls back to average model time per email). */
 const perHour = (s: Session, secondsPerEmail: number | null) => {
   const r = s.runStats;
@@ -50,6 +60,8 @@ export default function App() {
   const [preview, setPreview] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [guardOpen, setGuardOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [runClock, setRunClock] = useState<{ t0: number; done0: number } | null>(null);
   const [running, setRunning] = useState(false);
   const runRef = useRef(false);
   const [gold, setGold] = useState<GoldLabel[]>([]);
@@ -60,7 +72,8 @@ export default function App() {
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
     const unsub = onLeakStats(() => setLeak(leakStats()));
-    loadSession().then((saved) => {
+    dropStaleSessions().then(loadSession).then((saved) => {
+      setUsage(saved?.cloudUsage);
       if (saved) {
         setS(saved);
         saved.emails.forEach((e) => protectIfClient(saved, e.body));
@@ -88,11 +101,15 @@ export default function App() {
   // ---------- Start ----------
   const startSample = async () => {
     const [requests, issues] = await Promise.all([fetch('/sample/requests.txt').then((r) => r.text()), fetch('/sample/issues.txt').then((r) => r.text())]);
+    setUsage();
     setS(newSession({ ...sampleMatter, requests, issues }));
     setStep('setup');
   };
-  const startNew = () => { setS(newSession(emptyMatter())); setStep('setup'); };
-  const reset = async () => { runRef.current = false; setRunning(false); await clearSession(); setS(null); setStep('start'); };
+  const startNew = () => { setUsage(); setS(newSession(emptyMatter())); setStep('setup'); };
+  const reset = async () => {
+    runRef.current = false; setRunning(false); setConfirmDelete(false);
+    await clearSession(); setUsage(); setS(null); setStep('start'); setError(null);
+  };
 
   // ---------- Protocol (cloud) ----------
   const sendProtocol = async () => {
@@ -100,7 +117,7 @@ export default function App() {
     setPreview(false); setBusy('Building the review checklist in the cloud…'); setError(null);
     try {
       const { protocol, engine } = await buildProtocol(s.matter);
-      setS({ ...s, protocol, protocolEngine: engine });
+      setS({ ...s, protocol, protocolEngine: engine, cloudUsage: cloudUsage() });
       setStep('protocol');
     } catch (e) {
       const d = describeError(e, 'The cloud could not build the checklist.');
@@ -135,7 +152,7 @@ export default function App() {
       }
     }
     setBusy(null);
-    setS({ ...s, emails: all, queue, canaryLabels, unreadable, results: {}, signedOff: false });
+    setS({ ...s, emails: all, queue, canaryLabels, unreadable, results: {}, signedOff: false, cloudUsage: cloudUsage() });
     setStep('review');
   };
   const loadSampleEmails = async () => {
@@ -163,6 +180,7 @@ export default function App() {
     // (still under the per-user quota: call starts are paced in review.ts).
     const workers = cur.matter.isSample && device.state !== 'ready' ? 2 : 1;
     const t0 = performance.now();
+    setRunClock({ t0, done0: cur.queue.length - pending.length });
     let finished = 0;
     let stopped = false;
     const worker = async () => {
@@ -172,7 +190,7 @@ export default function App() {
         const email = cur.emails.find((e) => e.id === id)!;
         let r;
         try {
-          r = await reviewEmail(email, cur.matter, cur.protocol!, isCanary(id) ? 0 : 0.1);
+          r = await reviewEmail(email, cur.matter, cur.protocol!);
         } catch (e) {
           // A problem that would hit every following call: pause; Resume continues with this email.
           stopped = true;
@@ -183,14 +201,24 @@ export default function App() {
         if (r.privilegeLogLine) protectIfClient(cur, r.privilegeLogLine);
         if (!r.error) finished++;
         // New results change what was signed off, so the sign-off has to be given again.
-        cur = { ...cur, signedOff: false, results: { ...cur.results, [id]: r } };
+        cur = { ...cur, signedOff: false, results: { ...cur.results, [id]: r }, cloudUsage: cloudUsage() };
         setS(cur);
       }
     };
     await Promise.all(Array.from({ length: workers }, worker));
     const prev = cur.runStats ?? { ms: 0, emails: 0 };
     cur = { ...cur, runStats: { ms: prev.ms + (performance.now() - t0), emails: prev.emails + finished } };
+    if (cur.queue.every((id) => cur.results[id])) {
+      // Spot-check exactly 10% of the not-responsive pile, now that the pile is complete.
+      const picks = pickSpotChecks(cur.queue.filter((id) => !isCanary(id)).map((id) => cur.results[id]));
+      if (picks.length) {
+        const results = { ...cur.results };
+        for (const id of picks) results[id] = { ...results[id], spotCheck: true, needsAttorney: true, attorneyReason: `Random spot-check: ${Math.round(SPOT_CHECK_RATE * 100)}% of the not-responsive pile is checked by a person.` };
+        cur = { ...cur, results };
+      }
+    }
     setS(cur);
+    setRunClock(null);
     runRef.current = false; setRunning(false);
     if (cur.queue.every((id) => cur.results[id])) setStep('results');
   }, [s, device.state]);
@@ -250,6 +278,7 @@ export default function App() {
                 </div>
               </div>
             </div>
+            <ModelPanel device={device} onPrepare={prepare} />
             <div className="cards">
               <button className="card featured" onClick={startSample}>
                 <b>Try the sample case</b>
@@ -260,7 +289,6 @@ export default function App() {
                 <span>Your document requests and your client's mailbox export (.eml or .mbox).</span>
               </button>
             </div>
-            <ModelPanel device={device} onPrepare={prepare} />
           </section>
         )}
 
@@ -320,8 +348,8 @@ export default function App() {
                  <>Private review needs the on-device model. <button className="primary" onClick={prepare}>Prepare on-device model</button></>}
               </div>
             )}
-            {s.matter.isSample && device.state !== 'ready' && <div className="callout soft"><span>The on-device model is not available here, so this <b>fictional</b> sample will be read by Google Cloud instead. Real client files never fall back to the cloud.</span></div>}
-            <Progress done={done} total={s.queue.length} />
+            {s.matter.isSample && device.state !== 'ready' && <div className="callout info"><span>This laptop can't run Gemini Nano, so this <b>fictional</b> sample is read by Google Cloud instead, two emails at a time: <b>about 2 minutes</b> for 200 emails. Real client files never fall back to the cloud.</span></div>}
+            <Progress done={done} total={s.queue.length} label={`${done} / ${s.queue.length}${eta(runClock, done, s.queue.length, running)}`} />
             <div className="actions">
               {allDone ? (
                 <button className="primary" onClick={() => setStep('results')}>See results</button>
@@ -337,7 +365,7 @@ export default function App() {
         )}
 
         {step === 'results' && s && (
-          <Results s={s} setS={setS} gold={s.matter.isSample ? gold : s.canaryLabels} onReview={() => setStep('review')} onReset={reset} />
+          <Results s={s} setS={setS} gold={s.matter.isSample ? gold : s.canaryLabels} onReview={() => setStep('review')} onReset={() => setConfirmDelete(true)} />
         )}
       </main>
 
@@ -357,6 +385,16 @@ export default function App() {
       )}
       {howOpen && <HowItWorks onClose={() => setHowOpen(false)} />}
       {guardOpen && <GuardLog onClose={() => setGuardOpen(false)} isSample={!!s?.matter.isSample} />}
+      {confirmDelete && s && (
+        <Modal title="Delete this matter?" onClose={() => setConfirmDelete(false)}>
+          <p>This permanently deletes <b>{s.matter.name || 'this matter'}</b> from this browser: the {s.emails.length} emails, every result, your changes and the sign-off. It can't be undone.</p>
+          <p className="muted small">Files you already exported are not affected.</p>
+          <div className="actions">
+            <button className="ghost" autoFocus onClick={() => setConfirmDelete(false)}>Cancel</button>
+            <button className="primary danger" onClick={reset}>Delete</button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -364,7 +402,7 @@ export default function App() {
 // ---------- Components ----------
 
 function DeviceChip({ device }: { device: DeviceStatus }) {
-  const t = device.state === 'ready' ? 'On-device model ready' : device.state === 'downloading' ? `On-device model downloading ${Math.round(device.progress * 100)}%` : device.state === 'downloadable' ? 'On-device model not downloaded' : device.state === 'unsupported' ? 'On-device model not available here' : 'Checking on-device model…';
+  const t = device.state === 'ready' ? 'On-device model ready' : device.state === 'downloading' ? `On-device model downloading ${Math.round(device.progress * 100)}%` : device.state === 'downloadable' ? 'On-device model not downloaded' : device.state === 'unsupported' ? 'No on-device model on this laptop' : 'Checking on-device model…';
   return <span className={`chip device ${device.state}`}>{t}</span>;
 }
 
@@ -372,7 +410,11 @@ function ModelPanel({ device, onPrepare }: { device: DeviceStatus; onPrepare: ()
   if (device.state === 'ready') return <p className="muted small">Gemini Nano is ready on this laptop.</p>;
   if (device.state === 'downloading') return <Progress done={Math.round(device.progress * 100)} total={100} label="Downloading the on-device model (one time, a few minutes). You can set up a matter meanwhile." />;
   if (device.state === 'downloadable') return <div className="callout soft">Private review uses Gemini Nano, built into Chrome. <button className="primary" onClick={onPrepare}>Prepare on-device model</button> <span className="small muted">One-time download; you can set up a matter meanwhile.</span></div>;
-  if (device.state === 'unsupported') return <div className="callout soft">This browser can't run the on-device model. {device.detail} You can still try the fictional sample; real client files need desktop Chrome with on-device AI.</div>;
+  if (device.state === 'unsupported') return (
+    <div className="callout info">
+      <span><b>This laptop can't run Gemini Nano,</b> so the fictional sample runs in Google Cloud instead (about 2 minutes for 200 emails), and every result says which engine read it. Real client files never go to the cloud: they wait for the on-device model. <span className="small muted">{device.detail}</span></span>
+    </div>
+  );
   return null;
 }
 
@@ -420,7 +462,7 @@ function GuardLog({ onClose, isSample }: { onClose: () => void; isSample: boolea
         <table className="guardlog">
           <thead><tr><th>Time</th><th>To</th><th>Result</th></tr></thead>
           <tbody>
-            {ev.slice(0, 40).map((e, i) => (
+            {ev.slice(0, 100).map((e, i) => (
               <tr key={i} className={e.blocked ? 'bad' : ''}>
                 <td>{new Date(e.t).toLocaleTimeString('en-GB')}</td>
                 <td><code>{e.host}{e.path}</code></td>
@@ -430,7 +472,7 @@ function GuardLog({ onClose, isSample }: { onClose: () => void; isSample: boolea
           </tbody>
         </table>
       )}
-      <p className="muted small">Only the address is listed, never the request's content. The log covers this browser tab.</p>
+      <p className="muted small">Showing the latest {Math.min(ev.length, 100)} of {st.checked} requests. Only the address is listed, never the request's content. The log covers this browser tab.</p>
       <div className="actions"><button className="primary" onClick={onClose}>Close</button></div>
     </Modal>
   );
@@ -440,8 +482,19 @@ function StepTitle({ n, title, note }: { n: number; title: string; note?: React.
   return <div className="steptitle"><span className="n">{n}</span><h2>{title}</h2>{note && <div className="note">{note}</div>}</div>;
 }
 
-function EngineTag({ e, detail }: { e: Engine; detail?: string }) {
-  return <span className={`engine ${e}`} title={`inferenceSource: ${e}`}>{ENGINE_WORDS[e]}{detail ? ` · ${detail}` : ''}<code>{e}</code></span>;
+function EngineTag({ e, detail, words }: { e: Engine; detail?: string; words?: string }) {
+  return <span className={`engine ${e}`} title={e === 'RULE' || e === 'SAVED' ? 'Decided without AI' : `inferenceSource: ${e}`}>{words ?? ENGINE_WORDS[e]}{detail ? ` · ${detail}` : ''}<code>{e}</code></span>;
+}
+
+/** The engines behind one result, in words that say what each did. */
+function EngineTags({ r }: { r: ReviewResult }) {
+  return (
+    <>
+      {r.engines.map((en) => (
+        <EngineTag key={en} e={en} words={en === 'RULE' ? (r.privileged ? 'Privileged by rule (counsel list)' : 'Decided by rule, no AI') : undefined} />
+      ))}
+    </>
+  );
 }
 
 function Progress({ done, total, label }: { done: number; total: number; label?: string }) {
@@ -489,7 +542,7 @@ function Feed({ s }: { s: Session }) {
             <div className="row1"><Verdict r={r} /><span className="subj">{e.subject}</span><span className="muted small">{e.date.slice(0, 10)}</span></div>
             {r.evidenceQuote && r.quoteVerified && <blockquote>“{r.evidenceQuote}”</blockquote>}
             {r.error && <p className="small reason">{r.attorneyReason}</p>}
-            <div className="row2">{r.engines.map((en) => <EngineTag key={en} e={en} />)}<span className="muted small">{r.error ? 'not read' : r.engines.every((en) => en === 'RULE') ? 'rule' : `${(r.ms / 1000).toFixed(1)} s`}</span></div>
+            <div className="row2"><EngineTags r={r} /><span className="muted small">{r.error ? 'not read' : r.engines.every((en) => en === 'RULE') ? 'rule' : `${(r.ms / 1000).toFixed(1)} s`}</span></div>
           </li>
         );
       })}
@@ -508,24 +561,34 @@ function Verdict({ r }: { r: ReviewResult }) {
 
 type Tab = 'hot' | 'responsive' | 'privileged' | 'attorney' | 'no' | 'failed';
 
-/** Honest counter: client matters never send email text; the fictional sample may have used the cloud. */
-function SentCounter({ s, reviewed }: { s: Session; reviewed: number }) {
-  const failed = Object.entries(s.results).filter(([id, r]) => r.error && !isCanary(id)).length;
-  const failedNote = failed ? <> · <span className="bad">{failed} not read</span></> : null;
-  if (!s.matter.isSample) return <span className="counter">{reviewed} client documents reviewed{failedNote} · <b>0 client documents sent</b></span>;
-  const viaCloud = Object.values(s.results).filter((r) => r.engines.includes('IN_CLOUD')).length;
-  const onDevice = Object.values(s.results).filter((r) => r.engines.includes('ON_DEVICE')).length;
+/** One honest count everywhere: reviewed = AI-read + rule-only; failures shown apart. */
+function engineCounts(s: Session) {
+  const rs = Object.entries(s.results).filter(([id]) => !isCanary(id)).map(([, r]) => r);
+  const ok = rs.filter((r) => !r.error);
+  return {
+    reviewed: ok.length,
+    failed: rs.length - ok.length,
+    cloud: ok.filter((r) => r.engines.includes('IN_CLOUD')).length,
+    device: ok.filter((r) => r.engines.includes('ON_DEVICE')).length,
+    rule: ok.filter((r) => r.engines.every((e) => e === 'RULE')).length,
+  };
+}
+
+function SentCounter({ s }: { s: Session; reviewed?: number }) {
+  const c = engineCounts(s);
+  const parts = [c.cloud && `${c.cloud} by Google Cloud`, c.device && `${c.device} on this laptop`, c.rule && `${c.rule} by rule`].filter(Boolean).join(', ');
   return (
     <span className="counter">
-      {reviewed} sample emails reviewed{failedNote} · <b>{viaCloud} read by Google Cloud</b>{onDevice ? ` · ${onDevice} on this laptop` : ''} (fictional sample)
+      {c.reviewed} reviewed{parts ? `: ${parts}` : ''}{c.failed ? <> · <span className="bad">{c.failed} not read</span></> : null}
+      {s.matter.isSample ? ' (fictional sample)' : <> · <b>0 client documents sent</b></>}
     </span>
   );
 }
 
-function CloudUseLine() {
-  const u = cloudUsage();
+function CloudUseLine({ s }: { s: Session }) {
+  const u = s.cloudUsage ?? cloudUsage();
   if (!u.calls) return null;
-  return <p className="muted small">Cloud use in this tab: {u.calls} calls, {u.input.toLocaleString('en')} input and {u.output.toLocaleString('en')} output tokens.</p>;
+  return <p className="muted small">Cloud use for this matter: {u.calls} calls, {u.input.toLocaleString('en')} input and {u.output.toLocaleString('en')} output tokens.</p>;
 }
 
 function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: Session) => void; gold: GoldLabel[]; onReview: () => void; onReset: () => void }) {
@@ -582,11 +645,11 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
           {s.matter.isSample && <div><b>{pct(m.privilegedRecall)}</b><span>privileged caught</span></div>}
           <div><b>{pct(m.attorneyShare)}</b><span>sent to the attorney</span></div>
           <div><b>{perHour(s, m.secondsPerEmail)}</b><span>emails per hour (manual: 50–60)</span></div>
-          <p className="muted small">{s.matter.isSample ? `Measured on the ${m.n} sample emails that were read, against their hand labels.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue, so read it together with the share sent to the attorney. Emails per hour is measured on the clock over the whole run.</p>
+          <p className="muted small">{s.matter.isSample ? `Measured on all ${m.n} sample emails reviewed, against their hand labels.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue, so read it together with the share sent to the attorney. Emails per hour is measured on the clock over the whole run.</p>
         </div>
       )}
       {m && !mUsable && <p className="callout soft">No emails were read, so there is no accuracy to show.</p>}
-      <CloudUseLine />
+      <CloudUseLine s={s} />
       <div className="tabs">
         {([['hot', 'Hot'], ['responsive', 'Responsive'], ['privileged', 'Privileged'], ['attorney', 'Needs attorney'], ['no', 'Not responsive'], ...(groups.failed.length ? [['failed', 'Not read']] : [])] as [Tab, string][]).map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label} <span className="count">{groups[k].length}</span></button>
@@ -605,20 +668,20 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
             <>
               <h3>{email.subject}</h3>
               <p className="muted small">{email.from} → {email.to.join(', ')} · {email.date.slice(0, 16).replace('T', ' ')}</p>
-              <div className="row2">{r.engines.map((en) => <EngineTag key={en} e={en} />)}</div>
+              <div className="row2"><EngineTags r={r} /></div>
               {r.attorneyReason && <p className="callout soft small"><b>Why it's here:</b> {r.attorneyReason}</p>}
               {r.privileged && r.atRisk && (
-                <p className="callout soft small">This counsel email was forwarded outside the client–lawyer relationship, so it is <b>not on the privilege log</b> until an attorney decides.{' '}
-                  <button className="link" onClick={() => setS({ ...s, overrides: { ...s.overrides, [r.id]: { atRisk: false, needsAttorney: false, attorneyReason: 'Attorney kept it on the privilege log.' } } })}>Keep it on the privilege log</button>
-                </p>
+                <div className="callout soft small"><span>This counsel email was forwarded outside the client–lawyer relationship, so it is <b>not on the privilege log</b> until an attorney decides.{' '}
+                  <button className="link" onClick={() => { setS({ ...s, overrides: { ...s.overrides, [r.id]: { atRisk: false, needsAttorney: false, attorneyReason: 'Attorney kept it on the privilege log.' } } }); setOpen(null); }}>Keep it on the privilege log</button>
+                </span></div>
               )}
-              {r.privilegeLogLine && <p className="logline"><b>Privilege log:</b> {r.privilegeLogLine}{r.privilegeLogLine === FALLBACK_LOG_LINE && <span className="muted small"> (placeholder)</span>}</p>}
+              {r.privilegeLogLine && <p className="logline"><b>Privilege log:</b> {r.privilegeLogLine}{isPlaceholderLine(r.privilegeLogLine) && <span className="muted small"> (placeholder)</span>}</p>}
               {r.reason && <p className="small"><b>Model's reason:</b> {r.reason}</p>}
               <div className="body">{highlight(email.body, r.quoteVerified ? r.evidenceQuote : '')}</div>
               {email.attachments.length > 0 && <p className="callout soft small">Attachment not read: {email.attachments.join(', ')}. A person should review it.</p>}
               <div className="actions">
-                <button className="ghost" onClick={() => setS({ ...s, overrides: { ...s.overrides, [r.id]: { responsive: 'yes', needsAttorney: false } } })}>Mark responsive</button>
-                <button className="ghost" onClick={() => setS({ ...s, overrides: { ...s.overrides, [r.id]: { responsive: 'no', hot: false, needsAttorney: false } } })}>Mark not responsive</button>
+                <button className="ghost" onClick={() => { setS({ ...s, overrides: { ...s.overrides, [r.id]: { responsive: 'yes', needsAttorney: false } } }); setOpen(null); }}>Mark responsive</button>
+                <button className="ghost" onClick={() => { setS({ ...s, overrides: { ...s.overrides, [r.id]: { responsive: 'no', hot: false, needsAttorney: false } } }); setOpen(null); }}>Mark not responsive</button>
               </div>
             </>
           ) : <p className="muted">Select an email to see why it was tagged.</p>}
@@ -646,6 +709,11 @@ function highlight(body: string, quote: string) {
 }
 
 function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return <div className="overlay" onClick={onClose}><div className="modal" onClick={(e) => e.stopPropagation()}><h2>{title}</h2>{children}</div></div>;
 }
 
@@ -655,12 +723,12 @@ function HowItWorks({ onClose }: { onClose: () => void }) {
       <ol className="how">
         <li><b>The cloud reads the requests.</b> The other side's document requests, with names hidden, go once to Gemini in the cloud (Firebase AI Logic, <code>ONLY_IN_CLOUD</code>). It returns a checklist.</li>
         <li><b>Your laptop reads the client.</b> Each client email is read by Gemini Nano in Chrome (<code>ONLY_ON_DEVICE</code>). That mode never falls back to the cloud: before the model is ready it waits or fails, while <code>PREFER_ON_DEVICE</code> would quietly use the cloud.</li>
-        <li><b>Rules where rules are better.</b> Privilege comes from your counsel list, not a guess. An answer whose quote is not found word for word in the email goes to the attorney queue. A random 10% of the not-responsive pile is spot-checked.</li>
+        <li><b>Rules where rules are better.</b> Privilege comes from your counsel list, not a guess. An answer whose quote is not found word for word in the email goes to the attorney queue. When a run finishes, a random 10% of the not-responsive pile (rounded up) goes to the attorney queue as a spot-check.</li>
         <li><b>Accuracy on every matter.</b> The cloud writes fictional practice emails from the requests alone; they are mixed in unseen, never exported, and measure how well this run did.</li>
         <li><b>A guard on the way out.</b> Every outgoing request (fetch, XMLHttpRequest, beacons) is checked for 6-word runs of client text, quotes or log lines, and blocked if it contains any. Click the badge in the header to see the log.</li>
         <li><b>Your call.</b> Results are drafts. Exports need an attorney's sign-off. Everything is stored only in this browser; "Delete this matter" wipes it.</li>
       </ol>
-      <p className="muted small">The fictional sample uses <code>PREFER_ON_DEVICE</code>, so on a machine without Nano it is read by Google Cloud and every result is labelled "Read by Google Cloud". Its emails are not client text, so the guard lets them through. Real client files never go to the cloud.</p>
+      <p className="muted small">The fictional sample uses <code>PREFER_ON_DEVICE</code>, so on a machine without Nano it is read by Google Cloud. Every result is labelled with what decided it: "Read by Google Cloud", "Read on this laptop", or "Decided by rule, no AI". Its emails are not client text, so the guard lets them through. Real client files never go to the cloud.</p>
       <p className="muted small">Build {__BUILD__}.</p>
       <div className="actions"><button className="primary" onClick={onClose}>Close</button></div>
     </Modal>

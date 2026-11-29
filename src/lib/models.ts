@@ -56,7 +56,7 @@ const reviewSystemPrompt =
   '"categories" lists the matching category ids. "hot" is true only if the email itself is strong evidence for a hot indicator, ' +
   'such as a direct instruction, admission or threat written in it; ordinary scheduling, routine paperwork or a passing mention of the topic is not hot. ' +
   '"evidence_quote" must be copied EXACTLY, word for word, from the email body (one sentence or phrase); use "" if responsive is "no". ' +
-  '"privilege_log_line": if the email is marked PRIVILEGED, write a neutral one-line description (date, author role, recipient role, general subject) that reveals no legal advice; otherwise "". ' +
+  '"privilege_log_line": if the email is marked PRIVILEGED, a short neutral topic phrase starting with "regarding" (for example "regarding scheduling a call about the wage claim"), with no dates, no names and no legal advice; otherwise "". ' +
   '"reason": at most 20 words.';
 
 const onDeviceParams = {
