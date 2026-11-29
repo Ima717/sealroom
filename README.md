@@ -1,8 +1,8 @@
-# Privy: private first-pass review
+# Sealroom: private first-pass review
 
 **The cloud reads the request. Your laptop reads the client.**
 
-Privy helps attorneys and paralegals in employment cases (legal-aid clinics and small plaintiff firms) do the first pass over a client's own emails before responding to the other side's document requests. The requests go once to Gemini in the cloud and become a review checklist. Every client email is then read by Gemini Nano inside Chrome, on the laptop, through Firebase AI Logic hybrid inference. Client documents never leave the machine.
+Sealroom helps attorneys and paralegals in employment cases (legal-aid clinics and small plaintiff firms) do the first pass over a client's own emails before responding to the other side's document requests. The requests go once to Gemini in the cloud and become a review checklist. Every client email is then read by Gemini Nano inside Chrome, on the laptop, through Firebase AI Logic hybrid inference. Client documents never leave the machine.
 
 Built for #BuildHybridAI 2026 (Firebase AI Logic hybrid inference, Web/Chrome).
 
@@ -39,7 +39,7 @@ Deploy: `npm run build && firebase deploy --only hosting`.
 
 ## What it is not
 
-Privy produces drafts for a lawyer to check. It does not give legal advice, decide what is produced, or replace attorney review; exports require an attorney's sign-off. Attachments are flagged for a person, not read.
+Sealroom produces drafts for a lawyer to check. It does not give legal advice, decide what is produced, or replace attorney review; exports require an attorney's sign-off. Attachments are flagged for a person, not read.
 
 ## License
 

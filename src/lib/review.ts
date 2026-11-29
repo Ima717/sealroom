@@ -1,5 +1,6 @@
 // The two AI call types: build the protocol (cloud) and review one email (on-device).
 import { InferenceSource, type GenerateContentResult, type GenerativeModel } from 'firebase/ai';
+import { assertCloudBudget, cloudBudgetLeft, countCloudCall } from './cloudBudget';
 import { protocolModel, reviewModel, sampleModel } from './models';
 import {
   BUDGET,
@@ -14,8 +15,11 @@ import {
 } from './rules';
 import type { Email, Engine, Matter, Protocol, ReviewResult } from './types';
 
-const engineOf = (r: GenerateContentResult): Engine =>
-  r.response.inferenceSource === InferenceSource.ON_DEVICE ? 'ON_DEVICE' : 'IN_CLOUD';
+const engineOf = (r: GenerateContentResult): Engine => {
+  const engine: Engine = r.response.inferenceSource === InferenceSource.ON_DEVICE ? 'ON_DEVICE' : 'IN_CLOUD';
+  if (engine === 'IN_CLOUD') countCloudCall();
+  return engine;
+};
 
 /** Exactly what call A will send: the requests and issue summary with hidden names replaced. */
 export function protocolPayload(matter: Matter) {
@@ -33,6 +37,7 @@ export async function buildProtocol(matter: Matter, retries = 3): Promise<{ prot
   const { masked, map } = protocolPayload(matter);
   let lastErr: unknown;
   for (let i = 0; i <= retries; i++) {
+    assertCloudBudget();
     try {
       const r = await protocolModel.generateContent(protocolInstruction + masked);
       const protocol = JSON.parse(unmask(r.response.text(), map)) as Protocol;
@@ -70,7 +75,8 @@ function prompt(protocol: Protocol, email: Email, chunk: string, privileged: boo
  */
 export async function reviewEmail(email: Email, matter: Matter, protocol: Protocol, sampleSpotRate = 0.1): Promise<ReviewResult> {
   const t0 = performance.now();
-  const model: GenerativeModel = matter.isSample ? sampleModel : reviewModel;
+  // Once this tab's cloud allowance is used up, the sample also runs on-device only (no cloud fallback).
+  const model: GenerativeModel = matter.isSample && cloudBudgetLeft() > 0 ? sampleModel : reviewModel;
   const { privileged, atRisk } = privilegeRule(email, matter);
   const base: ReviewResult = {
     id: email.id,
@@ -111,7 +117,10 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
       responsive: 'unsure',
       engines: [...engines],
       needsAttorney: true,
-      attorneyReason: 'Model error: ' + String(e).slice(0, 120),
+      attorneyReason:
+        matter.isSample && cloudBudgetLeft() === 0
+          ? 'Cloud limit for this tab reached and the on-device model is not available.'
+          : 'Model error: ' + String(e).slice(0, 120),
       error: String(e),
       ms: performance.now() - t0,
     };

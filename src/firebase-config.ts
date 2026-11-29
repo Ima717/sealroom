@@ -1,5 +1,5 @@
 // Public identifiers for the Firebase web app. Replace with your project's values
-// (Firebase console → Project settings → Your apps → privy-web → SDK setup and configuration).
+// (Firebase console → Project settings → Your apps → sealroom-web → SDK setup and configuration).
 // These are not secrets: they identify the project and are shipped to every browser.
 export const firebaseConfig = {
   apiKey: 'REPLACE_ME',
@@ -13,5 +13,6 @@ export const firebaseConfig = {
 // reCAPTCHA Enterprise site key (Google Cloud console → reCAPTCHA → your web key). Public.
 export const recaptchaEnterpriseSiteKey = 'REPLACE_ME';
 
-// 'free' (Spark) or 'paid' (Blaze). Only changes the notice shown before any cloud call.
+// 'free' or 'paid': which Gemini Developer API tier the project is on. Only changes the notice shown before any cloud call.
+// Set to 'paid' once the project shows a paid tier in Google AI Studio.
 export const TIER: 'free' | 'paid' = 'free';
