@@ -1,4 +1,4 @@
-# Firebase console walkthrough for Imron (Sealroom)
+# Firebase console setup guide (Sealroom)
 
 About 30 minutes. Do it on the laptop you'll film on, in Chrome, signed in with the Google account that owns the project (the project-owner account, for every step). Project ID: `sealroom-a2a24`. Verified against the live Firebase and Gemini API docs on 29 Nov 2026 (AI Logic get-started, AI Logic pricing and quotas, App Check reCAPTCHA Enterprise provider, App Check debug provider, Gemini API billing and terms). If a screen looks different, send me a screenshot. Don't guess.
 
