@@ -1,7 +1,7 @@
 // Firebase initialisation: app, App Check, AI Logic.
 // firebaseConfig and the reCAPTCHA Enterprise site key are public identifiers (safe in source).
 // The App Check debug token is NEVER in source: in dev builds the SDK prints one to the console,
-// and you register it in the Firebase console (see CONSOLE.md, step 5).
+// and you register it in the Firebase console (see docs/firebase-setup.md, step 5).
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAI, GoogleAIBackend } from 'firebase/ai';
