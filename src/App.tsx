@@ -661,6 +661,7 @@ function HowItWorks({ onClose }: { onClose: () => void }) {
         <li><b>Your call.</b> Results are drafts. Exports need an attorney's sign-off. Everything is stored only in this browser; "Delete this matter" wipes it.</li>
       </ol>
       <p className="muted small">The fictional sample uses <code>PREFER_ON_DEVICE</code>, so on a machine without Nano it is read by Google Cloud and every result is labelled "Read by Google Cloud". Its emails are not client text, so the guard lets them through. Real client files never go to the cloud.</p>
+      <p className="muted small">Build {__BUILD__}.</p>
       <div className="actions"><button className="primary" onClick={onClose}>Close</button></div>
     </Modal>
   );
