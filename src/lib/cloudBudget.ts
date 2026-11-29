@@ -44,3 +44,13 @@ export function assertCloudBudget() {
 export function countCloudCall() {
   write(read() + 1);
 }
+
+// Token usage of this tab's cloud calls, read from each response's usageMetadata. Shown on the results screen.
+export interface CloudUsage { calls: number; input: number; output: number }
+const usage: CloudUsage = { calls: 0, input: 0, output: 0 };
+export function recordUsage(u?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }) {
+  usage.calls += 1;
+  usage.input += u?.promptTokenCount ?? 0;
+  usage.output += (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0);
+}
+export const cloudUsage = (): CloudUsage => ({ ...usage });

@@ -1,6 +1,7 @@
 // The two AI call types: build the protocol (cloud) and review one email (on-device).
 import { InferenceSource, type GenerateContentResult, type GenerativeModel } from 'firebase/ai';
-import { assertCloudBudget, cloudBudgetLeft, countCloudCall } from './cloudBudget';
+import { classifyAIError, CloudStopError, withRetry } from './aiErrors';
+import { assertCloudBudget, CloudLimitError, cloudBudgetLeft, countCloudCall, recordUsage } from './cloudBudget';
 import { protocolModel, reviewModel, sampleModel } from './models';
 import {
   BUDGET,
@@ -17,8 +18,19 @@ import type { Email, Engine, Matter, Protocol, ReviewResult } from './types';
 
 const engineOf = (r: GenerateContentResult): Engine => {
   const engine: Engine = r.response.inferenceSource === InferenceSource.ON_DEVICE ? 'ON_DEVICE' : 'IN_CLOUD';
-  if (engine === 'IN_CLOUD') countCloudCall();
+  if (engine === 'IN_CLOUD') {
+    countCloudCall();
+    recordUsage(r.response.usageMetadata);
+    lastCloudAt = performance.now();
+  }
   return engine;
+};
+
+// Keep cloud calls of one run under the per-user quota (60 a minute): at most one cloud call every 1.05 s.
+let lastCloudAt = 0;
+const paceCloud = async () => {
+  const wait = lastCloudAt + 1050 - performance.now();
+  if (wait > 0) await new Promise((res) => setTimeout(res, wait));
 };
 
 /** Exactly what call A will send: the requests and issue summary with hidden names replaced. */
@@ -33,23 +45,12 @@ const protocolInstruction =
   'and the date range (ISO dates; use the global range if a request has none). Add hot indicators: kinds of statements that would be especially strong evidence. ' +
   'Placeholders like [NAME_1] stand for real names; keep them as they are.\n\n';
 
-export async function buildProtocol(matter: Matter, retries = 3): Promise<{ protocol: Protocol; engine: Engine }> {
+export async function buildProtocol(matter: Matter): Promise<{ protocol: Protocol; engine: Engine }> {
   const { masked, map } = protocolPayload(matter);
-  let lastErr: unknown;
-  for (let i = 0; i <= retries; i++) {
-    assertCloudBudget();
-    try {
-      const r = await protocolModel.generateContent(protocolInstruction + masked);
-      const protocol = JSON.parse(unmask(r.response.text(), map)) as Protocol;
-      return { protocol, engine: engineOf(r) };
-    } catch (e) {
-      lastErr = e;
-      const msg = String(e);
-      if (!/429|503|unavailable|overloaded/i.test(msg) || i === retries) break;
-      await new Promise((res) => setTimeout(res, 1000 * 2 ** i));
-    }
-  }
-  throw lastErr;
+  assertCloudBudget();
+  const r = await withRetry(() => protocolModel.generateContent(protocolInstruction + masked));
+  const protocol = JSON.parse(unmask(r.response.text(), map)) as Protocol;
+  return { protocol, engine: engineOf(r) };
 }
 
 interface RawAnswer {
@@ -77,6 +78,7 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
   const t0 = performance.now();
   // Once this tab's cloud allowance is used up, the sample also runs on-device only (no cloud fallback).
   const model: GenerativeModel = matter.isSample && cloudBudgetLeft() > 0 ? sampleModel : reviewModel;
+  const mayUseCloud = model === sampleModel;
   const { privileged, atRisk } = privilegeRule(email, matter);
   const base: ReviewResult = {
     id: email.id,
@@ -107,20 +109,26 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     for (let i = 0; i < chunks.length; i++) {
       const p = prompt(protocol, email, chunks[i], privileged, chunks.length > 1 ? `part ${i + 1} of ${chunks.length}` : undefined);
       if (estimateTokens(p) > BUDGET.total) throw new Error('Prompt over on-device budget after splitting');
-      const r = await model.generateContent(p);
+      if (mayUseCloud) await paceCloud();
+      const r = mayUseCloud ? await withRetry(() => model.generateContent(p)) : await model.generateContent(p);
       engines.add(engineOf(r));
       answers.push(JSON.parse(r.response.text()) as RawAnswer);
     }
   } catch (e) {
+    // Problems that would hit every following cloud call (no credit, rate limit, App Check, offline) pause the run
+    // instead of filling the attorney queue with errors. The email stays unreviewed, so Resume picks it up.
+    if (mayUseCloud) {
+      const c = classifyAIError(e);
+      if (c.stopsRun) throw new CloudStopError(c);
+    } else if (matter.isSample && cloudBudgetLeft() === 0) {
+      throw new CloudStopError(classifyAIError(new CloudLimitError()));
+    }
     return {
       ...base,
       responsive: 'unsure',
       engines: [...engines],
       needsAttorney: true,
-      attorneyReason:
-        matter.isSample && cloudBudgetLeft() === 0
-          ? 'Cloud limit for this tab reached and the on-device model is not available.'
-          : 'Model error: ' + String(e).slice(0, 120),
+      attorneyReason: 'Model error: ' + String(e).slice(0, 120),
       error: String(e),
       ms: performance.now() - t0,
     };

@@ -8,6 +8,8 @@ import { parseEml, parseFiles } from './lib/eml';
 import { evaluate } from './lib/evaluate';
 import { installLeakGuard, leakStats, onLeakStats, protectText } from './lib/leakGuard';
 import { buildProtocol, protocolPayload, reviewEmail } from './lib/review';
+import { describeError } from './lib/aiErrors';
+import { cloudUsage } from './lib/cloudBudget';
 import { clearSession, loadSession, saveSession, type Session } from './lib/store';
 import type { Engine, GoldLabel, Matter, ReviewResult } from './lib/types';
 import { sampleMatter } from './sampleProtocol';
@@ -34,7 +36,7 @@ export default function App() {
   const [step, setStep] = useState<Step>('start');
   const [s, setS] = useState<Session | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ title: string; detail: string } | null>(null);
   const [preview, setPreview] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [running, setRunning] = useState(false);
@@ -90,7 +92,7 @@ export default function App() {
       setS({ ...s, protocol, protocolEngine: engine });
       setStep('protocol');
     } catch (e) {
-      setError('The cloud could not build the checklist: ' + String(e));
+      setError(describeError(e, 'The cloud could not build the checklist.'));
     } finally { setBusy(null); }
   };
 
@@ -109,7 +111,8 @@ export default function App() {
         all = [...emails, ...c.emails];
         queue = mixIn(queue, c.emails.map((e) => e.id));
       } catch (e) {
-        setError('Practice emails could not be written, so this matter will have no accuracy check: ' + String(e));
+        const d = describeError(e, 'The practice emails could not be written.');
+        setError({ title: d.title, detail: `${d.detail} This matter will have no accuracy check.` });
       }
     }
     setBusy(null);
@@ -140,7 +143,14 @@ export default function App() {
       if (!runRef.current) break;
       if (cur.results[id]) continue;
       const email = cur.emails.find((e) => e.id === id)!;
-      const r = await reviewEmail(email, cur.matter, cur.protocol!, isCanary(id) ? 0 : 0.1);
+      let r;
+      try {
+        r = await reviewEmail(email, cur.matter, cur.protocol!, isCanary(id) ? 0 : 0.1);
+      } catch (e) {
+        // A problem that would hit every following call: pause here; Resume continues with this email.
+        setError(describeError(e, 'The review stopped.'));
+        break;
+      }
       if (r.evidenceQuote) protectText(r.evidenceQuote);
       if (r.privilegeLogLine) protectText(r.privilegeLogLine);
       cur = { ...cur, results: { ...cur.results, [id]: r } };
@@ -173,7 +183,12 @@ export default function App() {
       </header>
 
       {!online && <div className="banner">Offline. Review continues on this laptop. Building a checklist needs a connection.</div>}
-      {error && <div className="banner error" onClick={() => setError(null)}>{error}</div>}
+      {error && (
+        <div className="banner error" role="alert">
+          <b>{error.title}</b> {error.detail}{' '}
+          <button className="link" onClick={() => setError(null)}>Dismiss</button>
+        </div>
+      )}
       {busy && <div className="banner busy"><span className="spinner" /> {busy}</div>}
 
       <main>
@@ -260,7 +275,7 @@ export default function App() {
 
         {step === 'review' && s && (
           <section>
-            <StepTitle n={4} title="Private review" note={<span className="counter">{clientDone} client documents reviewed · <b>0 client documents sent</b></span>} />
+            <StepTitle n={4} title="Private review" note={<SentCounter s={s} reviewed={clientDone} />} />
             {reviewBlocked && (
               <div className="callout">
                 {device.state === 'downloading' ? `Waiting for the on-device model (${Math.round(device.progress * 100)}%). Client emails are only ever read on this laptop, so review starts when it is ready.` :
@@ -387,6 +402,23 @@ function Verdict({ r }: { r: ReviewResult }) {
 
 type Tab = 'hot' | 'responsive' | 'privileged' | 'attorney' | 'no';
 
+/** Honest counter: client matters never send email text; the fictional sample may have used the cloud. */
+function SentCounter({ s, reviewed }: { s: Session; reviewed: number }) {
+  if (!s.matter.isSample) return <span className="counter">{reviewed} client documents reviewed · <b>0 client documents sent</b></span>;
+  const viaCloud = Object.values(s.results).filter((r) => r.engines.includes('IN_CLOUD')).length;
+  return (
+    <span className="counter">
+      {reviewed} sample emails reviewed · <b>{viaCloud ? `${viaCloud} read by Google Cloud (fictional sample)` : '0 sent to the cloud'}</b>
+    </span>
+  );
+}
+
+function CloudUseLine() {
+  const u = cloudUsage();
+  if (!u.calls) return null;
+  return <p className="muted small">Cloud use in this tab: {u.calls} calls, {u.input.toLocaleString('en')} input and {u.output.toLocaleString('en')} output tokens.</p>;
+}
+
 function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: Session) => void; gold: GoldLabel[]; onReview: () => void; onReset: () => void }) {
   const [tab, setTab] = useState<Tab>('hot');
   const [open, setOpen] = useState<string | null>(null);
@@ -415,7 +447,7 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
 
   return (
     <section>
-      <StepTitle n={5} title="Results" note={<span className="counter">{res.length} client documents reviewed · <b>0 client documents sent</b></span>} />
+      <StepTitle n={5} title="Results" note={<SentCounter s={s} reviewed={res.length} />} />
       {m && (
         <div className="metrics">
           <div><b>{pct(m.responsiveRecall)}</b><span>responsive caught</span></div>
@@ -423,6 +455,7 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
           <div><b>{pct(m.hotRecall)}</b><span>hot caught</span></div>
           {s.matter.isSample && <div><b>{pct(m.privilegedRecall)}</b><span>privileged caught</span></div>}
           <div><b>{m.secondsPerEmail ? (3600 / m.secondsPerEmail).toFixed(0) : '–'}</b><span>emails per hour (manual: 50–60)</span></div>
+          <CloudUseLine />
           <p className="muted small">{s.matter.isSample ? `Measured against the sample's ${m.n} hand labels.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue. Misses are listed under Needs attorney.</p>
         </div>
       )}

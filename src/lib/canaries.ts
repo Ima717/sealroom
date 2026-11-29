@@ -3,7 +3,8 @@
 // known labels. They are mixed unseen into every client review run on the device, never exported, and
 // give each real matter a measured recall without any client text leaving the laptop.
 import { getGenerativeModel, InferenceMode, Schema } from 'firebase/ai';
-import { assertCloudBudget, countCloudCall } from './cloudBudget';
+import { withRetry } from './aiErrors';
+import { assertCloudBudget, countCloudCall, recordUsage } from './cloudBudget';
 import { ai } from './firebase';
 import { CLOUD_MODEL } from './models';
 import { protocolPayload } from './review';
@@ -48,8 +49,9 @@ export async function buildCanaries(matter: Matter, protocol: Protocol, n = 24):
     `Use invented first names only, dates within ${protocol.global_date_from} to ${protocol.global_date_to}, 2–6 sentences each. ` +
     `Label each email truthfully.\n\n${masked}`;
   assertCloudBudget();
-  const r = await canaryModel.generateContent(prompt);
+  const r = await withRetry(() => canaryModel.generateContent(prompt));
   countCloudCall();
+  recordUsage(r.response.usageMetadata);
   const parsed = JSON.parse(r.response.text()) as {
     emails: { from_role: string; to_role: string; date: string; subject: string; body: string; responsive: boolean; categories: string[]; hot: boolean }[];
   };

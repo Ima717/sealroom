@@ -6,6 +6,8 @@ Sealroom helps attorneys and paralegals in employment cases (legal-aid clinics a
 
 Built for #BuildHybridAI 2026 (Firebase AI Logic hybrid inference, Web/Chrome).
 
+**Try it:** https://sealroom-a2a24.web.app (desktop Chrome; "Try the sample case" works on any machine).
+
 ## How Firebase AI Logic is used
 
 Three `GenerativeModel` instances, one per configuration (`src/lib/models.ts`):
@@ -26,12 +28,16 @@ Deterministic code does what rules do better: privilege by counsel names and dom
 Requirements: Node 20+, desktop Chrome 139+ with on-device AI available (see `CONSOLE.md` step 7 for flags and the model download).
 
 1. Create a Firebase project with AI Logic (Gemini Developer API) and App Check with reCAPTCHA Enterprise (step by step: `CONSOLE.md`).
-2. Put your web app's config and reCAPTCHA site key in `src/firebase-config.ts`. These are public identifiers.
+2. The repo ships with our project's web config and reCAPTCHA site key in `src/firebase-config.ts` (public identifiers; App Check only accepts our hosted domains). To run your own copy, replace them with your project's values and change the project in `.firebaserc`.
 3. `npm ci && npm run dev`, then open `http://localhost:5173`.
 4. In development the App Check SDK prints a **debug token** in the browser console. Register it in the Firebase console (App Check → Apps → Manage debug tokens). Never commit it.
 5. `spike.html` runs 30 sample emails through Nano and reports accuracy and seconds per email.
 
 Deploy: `npm run build && firebase deploy --only hosting`.
+
+## Cloud cost and limits
+
+The protocol step and the cloud fallback for the sample run on the paid tier of the Gemini Developer API, where prompts and responses are not used to improve Google's products. Spending is bounded by a prepaid credit balance with auto-reload off (calls stop at $0), a per-user quota of 60 requests a minute on the Firebase AI Logic API, and a courtesy limit of 400 cloud calls per browser tab. When the cloud refuses a call (no credit, rate limit, App Check), the run pauses with a plain message instead of failing silently; the results screen shows the tab's cloud token use.
 
 ## The sample case
 
