@@ -228,6 +228,7 @@ export default function App() {
   const done = s ? s.queue.filter((id) => s.results[id]).length : 0;
   const allDone = !!s && s.queue.length > 0 && done === s.queue.length;
   const clientDone = s ? s.queue.filter((id) => s.results[id] && !s.results[id].error && !isCanary(id)).length : 0;
+  const clientTotal = s ? s.queue.filter((id) => !isCanary(id)).length : 0;
 
   return (
     <div className="app">
@@ -349,7 +350,8 @@ export default function App() {
               </div>
             )}
             {s.matter.isSample && device.state !== 'ready' && <div className="callout info"><span>This laptop can't run Gemini Nano, so this <b>fictional</b> sample is read by Google Cloud instead, two emails at a time: <b>about 2 minutes</b> for 200 emails. Real client files never fall back to the cloud.</span></div>}
-            <Progress done={done} total={s.queue.length} label={`${done} / ${s.queue.length}${eta(runClock, done, s.queue.length, running)}`} />
+            {/* Practice emails are mixed in unseen, so progress counts the matter's own emails. */}
+            <Progress done={clientDone} total={clientTotal} label={`${clientDone} / ${clientTotal}${eta(runClock, done, s.queue.length, running)}`} />
             <div className="actions">
               {allDone ? (
                 <button className="primary" onClick={() => setStep('results')}>See results</button>
