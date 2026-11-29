@@ -83,7 +83,7 @@ Why: we are in the EU, and the Gemini API terms allow only the paid tier when an
 
 **8b. Put the project on the paid tier in Google AI Studio**
 1. Open https://aistudio.google.com (project-owner account) → **Projects** → **Import projects** → tick `sealroom-a2a24` → **Import**.
-2. Read the project row's tier. If it shows **Free tier** or **Set up billing**: click **Set up billing** → choose the billing account from 8a → it asks for a prepayment (minimum $5).
+2. Read the project row's tier. If it shows **Prepay required** or **No credits**: open the project's billing and click **Buy credits** (minimum $5). The person who owns the payments profile must do this; if that is a different Google account, add it to the project in IAM first.
    - **Imron enters and confirms the payment himself. A browser agent stops at this screen.**
    - If the screen offers automatic top-up or auto-reload, leave it **off**, and tell me what the screen says about what happens when the balance runs out.
 3. Wait about 10 minutes and reload. The row should show a paid tier (Tier 1). Screenshot the row for me.
@@ -94,8 +94,8 @@ $5/month, scoped to `sealroom-a2a24`, emails at 50% / 90% / 100%. Keep it. A bud
 **8d. Quota cap**
 1. Open https://console.cloud.google.com → project picker → `sealroom-a2a24` → **APIs & Services → Enabled APIs & services** → click **Firebase AI Logic API** (`firebasevertexai.googleapis.com`) → **Manage** (if you land on the API page instead).
 2. Open the **Quotas & System Limits** tab.
-3. Use the filter tool (don't paste text): **Quota: Generate content requests**. This is the per-user, per-region, per-minute limit; the default is 100. Tick the checkbox of every row it shows (one per region).
-4. Click **⋮** at the end of the row → **Edit quota** → **New value: 60** → **Done** → **Submit request**.
+3. Use the filter tool (don't paste text): filter by **Name** for **Generate content requests per minute per project per user per region**; the default is 100. Tick the checkbox of every row it shows (one per region, 43 rows). Leave the separate **(default)** row alone: it doesn't apply to Firebase AI Logic.
+4. Click **Edit** above the table (older consoles: **⋮** at the end of the row → **Edit quota**) → **New value: 60** → **Done** → **Submit request** → confirm the extra prompt about lowering a quota by more than 10%.
 5. Screenshot the table after the change.
 - What this does: no single app user can send more than 60 AI requests a minute. It stops one visitor hammering the API. It does **not** cap total spend. The budget alert warns us, and the app itself stops a browser tab after 400 cloud calls (a courtesy limit: a new tab starts a new count).
 - Why 60 and not lower: a judge without the on-device model runs the 200-email sample through the cloud, and at 20 a minute that takes over 10 minutes.
