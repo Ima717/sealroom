@@ -34,6 +34,9 @@ const CLOUD_GAP_MS = 620;
 let lastWasDevice = false; // the sample on a laptop with Nano answers on-device: no pacing needed
 let deviceWarm = false; // the first on-device answer of a page also loads the model
 let consecutiveDeviceFailures = 0;
+// After an unexplained device error (seen live: Chrome's model process crashed), Chrome restarts the model and
+// loads it onto the GPU again, so the next answer gets the long first-answer limit.
+let deviceReloading = false;
 let lastDeviceError: unknown = null;
 let nextSlot = 0;
 /** Waits for this call's slot; returns how long it waited (left out of the email's timing). */
@@ -163,7 +166,7 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
           });
           const engine = engineOf(r);
           lastWasDevice = engine === 'ON_DEVICE';
-          if (lastWasDevice) deviceWarm = true;
+          if (lastWasDevice) { deviceWarm = true; deviceReloading = false; }
           engines.add(engine);
           answer = JSON.parse(r.response.text()) as RawAnswer;
           break;
@@ -174,12 +177,16 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
           // On the device, any failure counts against this email only: wait a moment (an aborted answer may
           // still be winding down), retry once, then send the email to the attorney.
           lastDeviceError = err;
-          unknownDeviceError = !isPerEmailDeviceFailure(err);
-          deviceFailure = /timed out/i.test(String(err)) ? 'took too long to answer, twice'
+          const timedOut = /timed out/i.test(String(err));
+          // Still no answer after a restart gets the full load time: the model itself is down, which counts towards a pause.
+          unknownDeviceError = !isPerEmailDeviceFailure(err) || (deviceReloading && timedOut);
+          if (!isPerEmailDeviceFailure(err)) { deviceWarm = false; deviceReloading = true; }
+          deviceFailure = timedOut && deviceReloading ? 'stopped and, after Chrome restarted it, did not answer in time'
+            : timedOut ? 'took too long to answer, twice'
             : /output limits/i.test(String(err)) ? 'gave an over-long answer, twice'
             : unknownDeviceError ? `returned an error twice (${String((err as Error)?.message ?? err).slice(0, 80)})`
             : 'gave an unreadable answer, twice';
-          if (!strict) await new Promise((res) => setTimeout(res, 750));
+          if (!strict) await new Promise((res) => setTimeout(res, deviceReloading ? 2000 : 750));
         }
       }
       if (!answer) break;
