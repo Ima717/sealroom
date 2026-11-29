@@ -32,6 +32,9 @@ const engineOf = (r: GenerateContentResult): Engine => {
 // ~97 a minute), even when two reviews run side by side. Each caller reserves its slot before waiting.
 const CLOUD_GAP_MS = 620;
 let lastWasDevice = false; // the sample on a laptop with Nano answers on-device: no pacing needed
+let deviceWarm = false; // the first on-device answer of a page also loads the model
+let consecutiveDeviceFailures = 0;
+let lastDeviceError: unknown = null;
 let nextSlot = 0;
 /** Waits for this call's slot; returns how long it waited (left out of the email's timing). */
 const paceCloud = async (): Promise<number> => {
@@ -138,6 +141,7 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
   const engines = new Set<Engine>(base.engines);
   const categoryIds = protocol.categories.map((c) => c.id);
   let deviceFailure = '';
+  let unknownDeviceError = false;
   try {
     for (let i = 0; i < chunks.length; i++) {
       const p = prompt(protocol, email, chunks[i], privileged, chunks.length > 1 ? `part ${i + 1} of ${chunks.length}` : undefined);
@@ -150,19 +154,32 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
       let answer: RawAnswer | null = null;
       for (const strict of [false, true]) {
         try {
-          const r = await withTimeout(strict ? 15_000 : 20_000, (signal) => {
+          // The first on-device answer of a page also loads the model onto the GPU (seen live: ~20 s), so it gets longer.
+          const limit = !deviceWarm ? 60_000 : strict ? 15_000 : 20_000;
+          const r = await withTimeout(limit, (signal) => {
             onDeviceParams.promptOptions = { responseConstraint: deviceReviewSchema(categoryIds, strict), signal };
             const text = strict ? STRICT_PREFIX + p : p;
             return mayUseCloud ? withRetry(() => model.generateContent(text)) : model.generateContent(text);
           });
           const engine = engineOf(r);
           lastWasDevice = engine === 'ON_DEVICE';
+          if (lastWasDevice) deviceWarm = true;
           engines.add(engine);
           answer = JSON.parse(r.response.text()) as RawAnswer;
           break;
         } catch (err) {
-          if (!isPerEmailDeviceFailure(err)) throw err;
-          deviceFailure = /timed out/i.test(String(err)) ? 'took too long to answer, twice' : /output limits/i.test(String(err)) ? 'gave an over-long answer, twice' : 'gave an unreadable answer, twice';
+          const onCloud = mayUseCloud && !lastWasDevice;
+          // Cloud failures keep their own handling (pause on credit, rate limit, App Check...).
+          if (onCloud && !isPerEmailDeviceFailure(err)) throw err;
+          // On the device, any failure counts against this email only: wait a moment (an aborted answer may
+          // still be winding down), retry once, then send the email to the attorney.
+          lastDeviceError = err;
+          unknownDeviceError = !isPerEmailDeviceFailure(err);
+          deviceFailure = /timed out/i.test(String(err)) ? 'took too long to answer, twice'
+            : /output limits/i.test(String(err)) ? 'gave an over-long answer, twice'
+            : unknownDeviceError ? `returned an error twice (${String((err as Error)?.message ?? err).slice(0, 80)})`
+            : 'gave an unreadable answer, twice';
+          if (!strict) await new Promise((res) => setTimeout(res, 750));
         }
       }
       if (!answer) break;
@@ -194,8 +211,14 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     };
   }
 
-  // Twice too slow or over-long on the same email: it goes to the attorney, never "not read".
+  // Twice too slow, over-long or failing on the same email: it goes to the attorney, never "not read".
+  // Only if the device fails on three emails in a row does the run pause (the model itself has stopped).
   if (deviceFailure && answers.length < chunks.length) {
+    consecutiveDeviceFailures = unknownDeviceError ? consecutiveDeviceFailures + 1 : 0;
+    if (consecutiveDeviceFailures >= 3) {
+      consecutiveDeviceFailures = 0;
+      throw new CloudStopError(deviceStopped(lastDeviceError));
+    }
     return {
       ...base,
       responsive: 'unsure',
@@ -206,6 +229,8 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
       ms: performance.now() - t0 - waited,
     };
   }
+
+  consecutiveDeviceFailures = 0;
 
   // Consistency: "no" can't come with request numbers or a hot flag. Such answers are treated as unsure.
   let inconsistent = false;

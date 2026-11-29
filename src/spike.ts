@@ -52,9 +52,15 @@ runBtn.addEventListener('click', async () => {
   for (const id of ids) {
     const raw = await (await fetch(`/sample/emails/${id}`)).text();
     const email = await parseEml(raw, id);
-    const r = await reviewEmail(email, matter, protocol);
+    let r: ReviewResult;
+    try {
+      r = await reviewEmail(email, matter, protocol);
+    } catch (e) {
+      $('summary').textContent += ` · STOPPED at ${id}: ${String((e as Error)?.message ?? e)}`;
+      break;
+    }
     results.push(r);
-    const failed = !!r.error || /^The model (took too long|gave an|could not fit)/.test(r.attorneyReason);
+    const failed = !!r.error || /^The model (took too long|gave an|could not fit|returned an error)/.test(r.attorneyReason);
     if (failed) failures++;
     if (/contradicted itself/.test(r.attorneyReason)) inconsistent++;
     if (r.keywordNet) net++;

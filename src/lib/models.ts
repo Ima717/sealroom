@@ -81,7 +81,8 @@ const reviewSystemPrompt =
   'First-pass review is inclusive: when torn between "yes" and "no", answer "unsure". ' +
   '"categories": the ids of every category the email relates to; it MUST be empty when "responsive" is "no". ' +
   '"hot": true only if the email itself contains a statement that matches one of the protocol\'s hot_indicators, such as a direct instruction, ' +
-  'an admission or a threat written in it. A complaint, a question or routine paperwork is not hot. "hot" MUST be false when "responsive" is "no". ' +
+  'an admission or a threat written in it. A worker\'s own complaint or question is not hot by itself, but what a manager, HR or the employer writes in response can be; ' +
+  'routine paperwork and scheduling are not hot. "hot" MUST be false when "responsive" is "no". ' +
   '"evidence_quote": one short sentence copied EXACTLY, word for word, from the email that supports the answer; "" if "responsive" is "no". ' +
   '"privilege_log_line": if the email is marked PRIVILEGED, a short neutral topic phrase starting with "regarding" (for example "regarding scheduling a call about the wage claim"), with no dates, no names and no legal advice; otherwise "".';
 
