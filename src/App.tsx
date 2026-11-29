@@ -6,13 +6,13 @@ import { buildCanaries, isCanary, mixIn } from './lib/canaries';
 import { checkDevice, prepareDevice, type DeviceStatus } from './lib/device';
 import { parseEml, parseFiles } from './lib/eml';
 import { evaluate } from './lib/evaluate';
-import { installLeakGuard, leakStats, onLeakStats, protectText } from './lib/leakGuard';
-import { buildProtocol, protocolPayload, reviewEmail } from './lib/review';
+import { installLeakGuard, leakEvents, leakStats, onLeakStats, protectText } from './lib/leakGuard';
+import { buildProtocol, FALLBACK_LOG_LINE, protocolPayload, reviewEmail } from './lib/review';
 import { describeError } from './lib/aiErrors';
 import { cloudUsage } from './lib/cloudBudget';
 import { clearSession, loadSession, saveSession, type Session } from './lib/store';
 import type { Engine, GoldLabel, Matter, ReviewResult } from './lib/types';
-import { sampleMatter } from './sampleProtocol';
+import { sampleMatter, sampleProtocol } from './sampleProtocol';
 
 installLeakGuard();
 
@@ -22,7 +22,11 @@ const ENGINE_WORDS: Record<Engine, string> = {
   ON_DEVICE: 'Read on this laptop',
   IN_CLOUD: 'Read by Google Cloud',
   RULE: 'Matched by rule, no AI',
+  SAVED: 'Saved checklist (cloud call failed)',
 };
+
+// Only real client text is protected by the leak guard. The fictional sample may go to the cloud by design.
+const protectIfClient = (s: Session, text: string) => { if (!s.matter.isSample) protectText(text); };
 
 const emptyMatter = (): Matter => ({ name: '', counselNames: [], counselDomains: [], hiddenNames: [], requests: '', issues: '', isSample: false });
 const newSession = (matter: Matter): Session => ({ matter, protocol: null, protocolEngine: null, emails: [], canaryLabels: [], queue: [], results: {}, overrides: {}, unreadable: [], signedOff: false });
@@ -39,6 +43,7 @@ export default function App() {
   const [error, setError] = useState<{ title: string; detail: string } | null>(null);
   const [preview, setPreview] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
+  const [guardOpen, setGuardOpen] = useState(false);
   const [running, setRunning] = useState(false);
   const runRef = useRef(false);
   const [gold, setGold] = useState<GoldLabel[]>([]);
@@ -52,7 +57,7 @@ export default function App() {
     loadSession().then((saved) => {
       if (saved) {
         setS(saved);
-        saved.emails.forEach((e) => protectText(e.body));
+        saved.emails.forEach((e) => protectIfClient(saved, e.body));
         setStep(saved.queue.length ? (Object.keys(saved.results).length >= saved.queue.length ? 'results' : 'review') : saved.protocol ? 'load' : 'setup');
       }
     });
@@ -92,14 +97,22 @@ export default function App() {
       setS({ ...s, protocol, protocolEngine: engine });
       setStep('protocol');
     } catch (e) {
-      setError(describeError(e, 'The cloud could not build the checklist.'));
+      const d = describeError(e, 'The cloud could not build the checklist.');
+      if (s.matter.isSample) {
+        // The sample ships with a checklist built earlier from the same requests, so the demo can go on.
+        setS({ ...s, protocol: sampleProtocol, protocolEngine: 'SAVED' });
+        setStep('protocol');
+        setError({ title: d.title, detail: `${d.detail} Showing the sample's saved checklist instead, built earlier from the same requests.` });
+      } else {
+        setError(d);
+      }
     } finally { setBusy(null); }
   };
 
   // ---------- Load emails ----------
   const finishLoad = async (emails: Session['emails'], unreadable: string[]) => {
     if (!s?.protocol) return;
-    emails.forEach((e) => protectText(e.body));
+    emails.forEach((e) => protectIfClient(s, e.body));
     let queue = emails.map((e) => e.id);
     let canaryLabels: GoldLabel[] = [];
     let all = emails;
@@ -151,9 +164,10 @@ export default function App() {
         setError(describeError(e, 'The review stopped.'));
         break;
       }
-      if (r.evidenceQuote) protectText(r.evidenceQuote);
-      if (r.privilegeLogLine) protectText(r.privilegeLogLine);
-      cur = { ...cur, results: { ...cur.results, [id]: r } };
+      if (r.evidenceQuote) protectIfClient(cur, r.evidenceQuote);
+      if (r.privilegeLogLine) protectIfClient(cur, r.privilegeLogLine);
+      // New results change what was signed off, so the sign-off has to be given again.
+      cur = { ...cur, signedOff: false, results: { ...cur.results, [id]: r } };
       setS(cur);
     }
     runRef.current = false; setRunning(false);
@@ -163,7 +177,8 @@ export default function App() {
 
   const reviewBlocked = !s?.matter.isSample && device.state !== 'ready';
   const done = s ? s.queue.filter((id) => s.results[id]).length : 0;
-  const clientDone = s ? s.queue.filter((id) => s.results[id] && !isCanary(id)).length : 0;
+  const allDone = !!s && s.queue.length > 0 && done === s.queue.length;
+  const clientDone = s ? s.queue.filter((id) => s.results[id] && !s.results[id].error && !isCanary(id)).length : 0;
 
   return (
     <div className="app">
@@ -174,9 +189,9 @@ export default function App() {
         </div>
         <div className="chips">
           <DeviceChip device={device} />
-          <span className="chip" title="Every outgoing request is checked for 6-word runs of client text before it leaves the browser.">
-            Client text sent: <b>none</b> · {leak.checked} outgoing {leak.checked === 1 ? 'call' : 'calls'} checked{leak.blocked ? ` · ${leak.blocked} blocked` : ''}
-          </span>
+          <button className="chip guard" onClick={() => setGuardOpen(true)} title="Open the leak guard log: every outgoing request is checked for 6-word runs of client text before it leaves the browser.">
+            {s?.matter.isSample ? <>Sample case: fictional text may go to the cloud</> : <>Client text sent: <b>none</b></>} · {leak.checked} outgoing {leak.checked === 1 ? 'call' : 'calls'} checked{leak.blocked ? ` · ${leak.blocked} blocked` : ''}
+          </button>
           <span className={`dot ${online ? 'on' : 'off'}`} title={online ? 'Online' : 'Offline'} />
           <button className="link" onClick={() => setHowOpen(true)}>How it works</button>
         </div>
@@ -192,6 +207,7 @@ export default function App() {
       {busy && <div className="banner busy"><span className="spinner" /> {busy}</div>}
 
       <main>
+        {s && step !== 'start' && <StepRail s={s} step={step} go={setStep} />}
         {step === 'start' && (
           <section className="start">
             <div className="hero">
@@ -275,7 +291,7 @@ export default function App() {
 
         {step === 'review' && s && (
           <section>
-            <StepTitle n={4} title="Private review" note={<SentCounter s={s} reviewed={clientDone} />} />
+            <StepTitle n={4} title={s.matter.isSample ? 'Review the sample' : 'Private review'} note={<SentCounter s={s} reviewed={clientDone} />} />
             {reviewBlocked && (
               <div className="callout">
                 {device.state === 'downloading' ? `Waiting for the on-device model (${Math.round(device.progress * 100)}%). Client emails are only ever read on this laptop, so review starts when it is ready.` :
@@ -286,8 +302,14 @@ export default function App() {
             {s.matter.isSample && device.state !== 'ready' && <div className="callout soft"><span>The on-device model is not available here, so this <b>fictional</b> sample will be read by Google Cloud instead. Real client files never fall back to the cloud.</span></div>}
             <Progress done={done} total={s.queue.length} />
             <div className="actions">
-              {!running ? <button className="primary" disabled={reviewBlocked} onClick={run}>{done ? 'Resume review' : 'Start private review'}</button> : <button className="ghost" onClick={pause}>Pause</button>}
-              {done > 0 && <button className="ghost" onClick={() => setStep('results')}>See results so far</button>}
+              {allDone ? (
+                <button className="primary" onClick={() => setStep('results')}>See results</button>
+              ) : !running ? (
+                <button className="primary" disabled={reviewBlocked} onClick={run}>{done ? 'Resume review' : s.matter.isSample ? 'Start review' : 'Start private review'}</button>
+              ) : (
+                <button className="ghost" onClick={pause}>Pause</button>
+              )}
+              {done > 0 && !allDone && <button className="ghost" onClick={() => setStep('results')}>See results so far</button>}
             </div>
             <Feed s={s} />
           </section>
@@ -313,6 +335,7 @@ export default function App() {
         </Modal>
       )}
       {howOpen && <HowItWorks onClose={() => setHowOpen(false)} />}
+      {guardOpen && <GuardLog onClose={() => setGuardOpen(false)} isSample={!!s?.matter.isSample} />}
     </div>
   );
 }
@@ -330,6 +353,66 @@ function ModelPanel({ device, onPrepare }: { device: DeviceStatus; onPrepare: ()
   if (device.state === 'downloadable') return <div className="callout soft">Private review uses Gemini Nano, built into Chrome. <button className="primary" onClick={onPrepare}>Prepare on-device model</button> <span className="small muted">One-time download; you can set up a matter meanwhile.</span></div>;
   if (device.state === 'unsupported') return <div className="callout soft">This browser can't run the on-device model. {device.detail} You can still try the fictional sample; real client files need desktop Chrome with on-device AI.</div>;
   return null;
+}
+
+const STEPS: { key: Step; label: string }[] = [
+  { key: 'setup', label: 'Matter and requests' },
+  { key: 'protocol', label: 'Checklist' },
+  { key: 'load', label: 'Mailbox' },
+  { key: 'review', label: 'Review' },
+  { key: 'results', label: 'Results' },
+];
+
+/** Where you are in the five steps; finished steps stay visible and open on click. */
+function StepRail({ s, step, go }: { s: Session; step: Step; go: (st: Step) => void }) {
+  const doneUpTo = s.queue.length && s.queue.every((id) => s.results[id]) ? 4 : s.queue.length ? 3 : s.protocol ? 1 : -1;
+  const idx = STEPS.findIndex((x) => x.key === step);
+  return (
+    <nav className="rail" aria-label="Steps">
+      {STEPS.map((x, i) => {
+        const done = i <= doneUpTo && i !== idx;
+        // The mailbox step can't be reopened once emails are loaded (it would start a new review).
+        const reachable = i !== idx && (i <= doneUpTo + 1) && !(x.key === 'load' && s.emails.length) && !(x.key === 'setup' && s.protocol && s.emails.length);
+        const note = x.key === 'protocol' && s.protocolEngine ? (s.protocolEngine === 'IN_CLOUD' ? 'by Google Cloud' : s.protocolEngine === 'SAVED' ? 'saved copy' : '') : '';
+        return (
+          <button key={x.key} className={`railstep ${i === idx ? 'now' : done ? 'done' : ''}`} disabled={!reachable} aria-current={i === idx ? 'step' : undefined} onClick={() => go(x.key)}>
+            <span className="n">{done ? '✓' : i + 1}</span>
+            <span>{x.label}{note && <span className="muted"> · {note}</span>}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function GuardLog({ onClose, isSample }: { onClose: () => void; isSample: boolean }) {
+  const st = leakStats();
+  const ev = leakEvents();
+  return (
+    <Modal title="Leak guard log" onClose={onClose}>
+      <p className="muted small">
+        Every request this tab sends is checked before it leaves the browser. A request is blocked if its body contains a run of 6 words from a client email, an evidence quote or a privilege-log line.
+        {isSample && ' The fictional sample is not client text, so its emails are not protected and may be read by Google Cloud.'}
+      </p>
+      <p><b>{st.checked}</b> checked · <b>{st.blocked}</b> blocked</p>
+      {ev.length === 0 ? <p className="muted">No requests yet.</p> : (
+        <table className="guardlog">
+          <thead><tr><th>Time</th><th>To</th><th>Result</th></tr></thead>
+          <tbody>
+            {ev.slice(0, 40).map((e, i) => (
+              <tr key={i} className={e.blocked ? 'bad' : ''}>
+                <td>{new Date(e.t).toLocaleTimeString('en-GB')}</td>
+                <td><code>{e.host}{e.path}</code></td>
+                <td>{e.blocked ? `Blocked: ${e.why}` : 'Passed'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="muted small">Only the address is listed, never the request's content. The log covers this browser tab.</p>
+      <div className="actions"><button className="primary" onClick={onClose}>Close</button></div>
+    </Modal>
+  );
 }
 
 function StepTitle({ n, title, note }: { n: number; title: string; note?: React.ReactNode }) {
@@ -384,7 +467,8 @@ function Feed({ s }: { s: Session }) {
           <li key={id} className={r.hot ? 'hot' : ''}>
             <div className="row1"><Verdict r={r} /><span className="subj">{e.subject}</span><span className="muted small">{e.date.slice(0, 10)}</span></div>
             {r.evidenceQuote && r.quoteVerified && <blockquote>“{r.evidenceQuote}”</blockquote>}
-            <div className="row2">{r.engines.map((en) => <EngineTag key={en} e={en} />)}<span className="muted small">{(r.ms / 1000).toFixed(1)} s</span></div>
+            {r.error && <p className="small reason">{r.attorneyReason}</p>}
+            <div className="row2">{r.engines.map((en) => <EngineTag key={en} e={en} />)}<span className="muted small">{r.error ? 'not read' : r.engines.every((en) => en === 'RULE') ? 'rule' : `${(r.ms / 1000).toFixed(1)} s`}</span></div>
           </li>
         );
       })}
@@ -393,6 +477,7 @@ function Feed({ s }: { s: Session }) {
 }
 
 function Verdict({ r }: { r: ReviewResult }) {
+  if (r.error && !r.privileged) return <span className="pill unsure">Not read</span>;
   if (r.privileged) return <span className={`pill priv`}>{r.atRisk ? 'Privilege at risk' : 'Privileged'}</span>;
   if (r.needsAttorney) return <span className="pill unsure">Needs attorney</span>;
   if (r.hot) return <span className="pill hot">Hot</span>;
@@ -400,15 +485,18 @@ function Verdict({ r }: { r: ReviewResult }) {
   return <span className="pill no">Not responsive</span>;
 }
 
-type Tab = 'hot' | 'responsive' | 'privileged' | 'attorney' | 'no';
+type Tab = 'hot' | 'responsive' | 'privileged' | 'attorney' | 'no' | 'failed';
 
 /** Honest counter: client matters never send email text; the fictional sample may have used the cloud. */
 function SentCounter({ s, reviewed }: { s: Session; reviewed: number }) {
-  if (!s.matter.isSample) return <span className="counter">{reviewed} client documents reviewed · <b>0 client documents sent</b></span>;
+  const failed = Object.entries(s.results).filter(([id, r]) => r.error && !isCanary(id)).length;
+  const failedNote = failed ? <> · <span className="bad">{failed} not read</span></> : null;
+  if (!s.matter.isSample) return <span className="counter">{reviewed} client documents reviewed{failedNote} · <b>0 client documents sent</b></span>;
   const viaCloud = Object.values(s.results).filter((r) => r.engines.includes('IN_CLOUD')).length;
+  const onDevice = Object.values(s.results).filter((r) => r.engines.includes('ON_DEVICE')).length;
   return (
     <span className="counter">
-      {reviewed} sample emails reviewed · <b>{viaCloud ? `${viaCloud} read by Google Cloud (fictional sample)` : '0 sent to the cloud'}</b>
+      {reviewed} sample emails reviewed{failedNote} · <b>{viaCloud} read by Google Cloud</b>{onDevice ? ` · ${onDevice} on this laptop` : ''} (fictional sample)
     </span>
   );
 }
@@ -420,19 +508,29 @@ function CloudUseLine() {
 }
 
 function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: Session) => void; gold: GoldLabel[]; onReview: () => void; onReset: () => void }) {
-  const [tab, setTab] = useState<Tab>('hot');
+  const [tab, setTabRaw] = useState<Tab>('hot');
   const [open, setOpen] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const setTab = (t: Tab) => { setTabRaw(t); setOpen(null); };
   const res = useMemo(() => s.queue.filter((id) => s.results[id] && !isCanary(id)).map((id) => ({ ...s.results[id], ...s.overrides[id] })), [s]);
+  // Every email sits in exactly one tab, so the counts add up to the number of emails.
+  const failedRes = res.filter((r) => r.error && !r.privileged);
+  const readRes = res.filter((r) => !(r.error && !r.privileged));
   const groups: Record<Tab, ReviewResult[]> = {
-    hot: res.filter((r) => r.hot && !r.privileged),
-    responsive: res.filter((r) => r.responsive === 'yes' && !r.privileged && !r.needsAttorney),
-    privileged: res.filter((r) => r.privileged),
-    attorney: res.filter((r) => r.needsAttorney),
-    no: res.filter((r) => r.responsive === 'no' && !r.privileged && !r.needsAttorney),
+    attorney: readRes.filter((r) => r.needsAttorney),
+    privileged: readRes.filter((r) => r.privileged && !r.needsAttorney),
+    hot: readRes.filter((r) => r.hot && !r.privileged && !r.needsAttorney),
+    responsive: readRes.filter((r) => r.responsive === 'yes' && !r.hot && !r.privileged && !r.needsAttorney),
+    no: readRes.filter((r) => r.responsive !== 'yes' && !r.privileged && !r.needsAttorney),
+    failed: failedRes,
   };
+  // The privilege log holds counsel emails; forwarded ones wait for the attorney's decision.
+  const privilegeLog = res.filter((r) => r.privileged && !r.atRisk);
+  const responsiveList = res.filter((r) => r.responsive === 'yes' && !r.privileged && !r.error);
   const evalSet = s.matter.isSample ? gold : gold;
   const evalResults = s.queue.filter((id) => s.results[id] && (s.matter.isSample ? !isCanary(id) : isCanary(id))).map((id) => s.results[id]);
   const m = evalSet.length ? evaluate(evalResults, evalSet) : null;
+  const mUsable = m && m.n > 0;
   const email = open ? s.emails.find((e) => e.id === open) : null;
   const r = open ? res.find((x) => x.id === open) : null;
 
@@ -442,25 +540,33 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = name;
     a.click();
+    setNotice(`Downloaded ${name}: ${rows.length - 1} ${rows.length - 1 === 1 ? 'row' : 'rows'}.`);
   };
   const emailOf = (id: string) => s.emails.find((e) => e.id === id)!;
 
   return (
     <section>
       <StepTitle n={5} title="Results" note={<SentCounter s={s} reviewed={res.length} />} />
-      {m && (
+      {m && m.failed > 0 && (
+        <div className="callout error-soft">
+          <b>{m.failed} of {m.failed + m.n} emails could not be read.</b> They are in the "Not read" tab and are left out of every number below. Fix the cause shown on each, then go back to the review and press Resume.
+        </div>
+      )}
+      {mUsable && (
         <div className="metrics">
           <div><b>{pct(m.responsiveRecall)}</b><span>responsive caught</span></div>
           <div><b>{pct(m.responsivePrecision)}</b><span>precision</span></div>
           <div><b>{pct(m.hotRecall)}</b><span>hot caught</span></div>
           {s.matter.isSample && <div><b>{pct(m.privilegedRecall)}</b><span>privileged caught</span></div>}
+          <div><b>{pct(m.attorneyShare)}</b><span>sent to the attorney</span></div>
           <div><b>{m.secondsPerEmail ? (3600 / m.secondsPerEmail).toFixed(0) : '–'}</b><span>emails per hour (manual: 50–60)</span></div>
-          <CloudUseLine />
-          <p className="muted small">{s.matter.isSample ? `Measured against the sample's ${m.n} hand labels.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue. Misses are listed under Needs attorney.</p>
+          <p className="muted small">{s.matter.isSample ? `Measured on the ${m.n} sample emails that were read, against their hand labels.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue, so read it together with the share sent to the attorney. Speed counts only emails a model read.</p>
         </div>
       )}
+      {m && !mUsable && <p className="callout soft">No emails were read, so there is no accuracy to show.</p>}
+      <CloudUseLine />
       <div className="tabs">
-        {([['hot', 'Hot'], ['responsive', 'Responsive'], ['privileged', 'Privileged'], ['attorney', 'Needs attorney'], ['no', 'Not responsive']] as [Tab, string][]).map(([k, label]) => (
+        {([['hot', 'Hot'], ['responsive', 'Responsive'], ['privileged', 'Privileged'], ['attorney', 'Needs attorney'], ['no', 'Not responsive'], ...(groups.failed.length ? [['failed', 'Not read']] : [])] as [Tab, string][]).map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label} <span className="count">{groups[k].length}</span></button>
         ))}
       </div>
@@ -478,8 +584,14 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
               <h3>{email.subject}</h3>
               <p className="muted small">{email.from} → {email.to.join(', ')} · {email.date.slice(0, 16).replace('T', ' ')}</p>
               <div className="row2">{r.engines.map((en) => <EngineTag key={en} e={en} />)}</div>
-              {r.privilegeLogLine && <p className="logline"><b>Privilege log:</b> {r.privilegeLogLine}</p>}
-              {r.reason && <p className="small">{r.reason}</p>}
+              {r.attorneyReason && <p className="callout soft small"><b>Why it's here:</b> {r.attorneyReason}</p>}
+              {r.privileged && r.atRisk && (
+                <p className="callout soft small">This counsel email was forwarded outside the client–lawyer relationship, so it is <b>not on the privilege log</b> until an attorney decides.{' '}
+                  <button className="link" onClick={() => setS({ ...s, overrides: { ...s.overrides, [r.id]: { atRisk: false, needsAttorney: false, attorneyReason: 'Attorney kept it on the privilege log.' } } })}>Keep it on the privilege log</button>
+                </p>
+              )}
+              {r.privilegeLogLine && <p className="logline"><b>Privilege log:</b> {r.privilegeLogLine}{r.privilegeLogLine === FALLBACK_LOG_LINE && <span className="muted small"> (placeholder)</span>}</p>}
+              {r.reason && <p className="small"><b>Model's reason:</b> {r.reason}</p>}
               <div className="body">{highlight(email.body, r.quoteVerified ? r.evidenceQuote : '')}</div>
               {email.attachments.length > 0 && <p className="callout soft small">Attachment not read: {email.attachments.join(', ')}. A person should review it.</p>}
               <div className="actions">
@@ -495,9 +607,10 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
         <div className="actions">
           <button className="ghost" onClick={onReview}>Back to review</button>
           <button className="ghost" onClick={onReset}>Delete this matter from the browser</button>
-          <button className="primary" disabled={!s.signedOff} onClick={() => exportCsv('privilege-log.csv', [['Date', 'From', 'To', 'Description'], ...groups.privileged.map((x) => { const e = emailOf(x.id); return [e.date.slice(0, 10), e.from, e.to.join('; '), x.privilegeLogLine]; })])}>Export privilege log</button>
-          <button className="primary" disabled={!s.signedOff} onClick={() => exportCsv('responsive-list.csv', [['File', 'Date', 'Subject', 'Requests', 'Hot'], ...res.filter((x) => x.responsive === 'yes' && !x.privileged).map((x) => { const e = emailOf(x.id); return [x.id, e.date.slice(0, 10), e.subject, x.categories.join(' '), x.hot ? 'yes' : '']; })])}>Export responsive list</button>
+          <button className="primary" disabled={!s.signedOff} onClick={() => exportCsv('privilege-log.csv', [['Date', 'From', 'To', 'Description'], ...privilegeLog.map((x) => { const e = emailOf(x.id); return [e.date.slice(0, 10), e.from, e.to.join('; '), x.privilegeLogLine || FALLBACK_LOG_LINE]; })])}>Export privilege log ({privilegeLog.length})</button>
+          <button className="primary" disabled={!s.signedOff} onClick={() => exportCsv('responsive-list.csv', [['File', 'Date', 'Subject', 'Requests', 'Hot'], ...responsiveList.map((x) => { const e = emailOf(x.id); return [x.id, e.date.slice(0, 10), e.subject, x.categories.join(' '), x.hot ? 'yes' : '']; })])}>Export responsive list ({responsiveList.length})</button>
         </div>
+        {notice && <p className="small ok" role="status">{notice}</p>}
       </div>
     </section>
   );
@@ -522,10 +635,10 @@ function HowItWorks({ onClose }: { onClose: () => void }) {
         <li><b>Your laptop reads the client.</b> Each client email is read by Gemini Nano in Chrome (<code>ONLY_ON_DEVICE</code>). That mode never falls back to the cloud: before the model is ready it waits or fails, while <code>PREFER_ON_DEVICE</code> would quietly use the cloud.</li>
         <li><b>Rules where rules are better.</b> Privilege comes from your counsel list, not a guess. An answer whose quote is not found word for word in the email goes to the attorney queue. A random 10% of the not-responsive pile is spot-checked.</li>
         <li><b>Accuracy on every matter.</b> The cloud writes fictional practice emails from the requests alone; they are mixed in unseen, never exported, and measure how well this run did.</li>
-        <li><b>A guard on the way out.</b> Every outgoing request (fetch, XMLHttpRequest, beacons) is checked for 6-word runs of client text, quotes or log lines, and blocked if it contains any.</li>
+        <li><b>A guard on the way out.</b> Every outgoing request (fetch, XMLHttpRequest, beacons) is checked for 6-word runs of client text, quotes or log lines, and blocked if it contains any. Click the badge in the header to see the log.</li>
         <li><b>Your call.</b> Results are drafts. Exports need an attorney's sign-off. Everything is stored only in this browser; "Delete this matter" wipes it.</li>
       </ol>
-      <p className="muted small">The fictional sample uses <code>PREFER_ON_DEVICE</code>, so on a machine without Nano it is read by Google Cloud and labelled that way. Real client files never are.</p>
+      <p className="muted small">The fictional sample uses <code>PREFER_ON_DEVICE</code>, so on a machine without Nano it is read by Google Cloud and every result is labelled "Read by Google Cloud". Its emails are not client text, so the guard lets them through. Real client files never go to the cloud.</p>
       <div className="actions"><button className="primary" onClick={onClose}>Close</button></div>
     </Modal>
   );

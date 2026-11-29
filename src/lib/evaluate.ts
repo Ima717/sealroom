@@ -3,6 +3,10 @@ import type { GoldLabel, ReviewResult } from './types';
 
 export interface Metrics {
   n: number;
+  /** Emails that failed to be read (errors); they are left out of every other number. */
+  failed: number;
+  /** Share of read emails sent to the attorney queue: the price of high recall. */
+  attorneyShare: number | null;
   responsiveRecall: number | null;
   responsivePrecision: number | null;
   hotRecall: number | null;
@@ -14,7 +18,9 @@ export interface Metrics {
 const ratio = (a: number, b: number) => (b ? a / b : null);
 
 /** "unsure" counts as caught for recall, because every unsure item goes to a human. */
-export function evaluate(results: ReviewResult[], gold: GoldLabel[]): Metrics {
+export function evaluate(all: ReviewResult[], gold: GoldLabel[]): Metrics {
+  const failed = all.filter((r) => r.error).length;
+  const results = all.filter((r) => !r.error);
   const byId = new Map(results.map((r) => [r.id, r]));
   const g = gold.filter((x) => byId.has(x.id));
   const flagged = (r: ReviewResult) => r.responsive !== 'no' || r.privileged;
@@ -26,9 +32,12 @@ export function evaluate(results: ReviewResult[], gold: GoldLabel[]): Metrics {
   const hotCaught = hotGold.filter((x) => byId.get(x.id)!.hot);
   const privGold = g.filter((x) => x.privileged);
   const privCaught = privGold.filter((x) => byId.get(x.id)!.privileged);
-  const timed = g.map((x) => byId.get(x.id)!.ms).filter((ms) => ms > 0);
+  // Speed counts only emails a model actually read (rule-only results take no model time).
+  const timed = g.map((x) => byId.get(x.id)!).filter((r) => r.engines.some((e) => e === 'ON_DEVICE' || e === 'IN_CLOUD')).map((r) => r.ms);
   return {
     n: g.length,
+    failed,
+    attorneyShare: ratio(g.filter((x) => byId.get(x.id)!.needsAttorney).length, g.length),
     responsiveRecall: ratio(caught.length, posGold.length),
     responsivePrecision: ratio(truePositives.length, predictedYes.length),
     hotRecall: ratio(hotCaught.length, hotGold.length),

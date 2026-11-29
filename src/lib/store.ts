@@ -15,7 +15,7 @@ export interface Session {
   signedOff: boolean;
 }
 
-const KEY = 'sealroom-session-v1';
+const KEY = 'sealroom-session-v2'; // v2: results carry clear error states; v1 sessions from the first deploy are ignored
 export const saveSession = (s: Session) => set(KEY, s);
 export const loadSession = () => get<Session>(KEY);
 export const clearSession = () => del(KEY);

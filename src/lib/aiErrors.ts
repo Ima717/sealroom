@@ -8,7 +8,7 @@
 //   500/503 "overloaded" / "unavailable"                               → transient; retry
 import { CloudLimitError, CLOUD_CALL_LIMIT } from './cloudBudget';
 
-export type CloudProblem = 'credit' | 'rate' | 'transient' | 'appcheck' | 'setup' | 'tab-limit' | 'offline' | 'other';
+export type CloudProblem = 'guard' | 'credit' | 'rate' | 'transient' | 'appcheck' | 'setup' | 'tab-limit' | 'offline' | 'other';
 
 export interface Classified {
   kind: CloudProblem;
@@ -47,6 +47,15 @@ export function classifyAIError(err: unknown): Classified {
   const msg = `${e.message ?? String(err)} ${e.customErrorData?.statusText ?? ''} ${(e.customErrorData?.errorDetails ?? []).map((d) => d.reason ?? '').join(' ')}`;
   const status = e.customErrorData?.status ?? Number(msg.match(/\[(\d{3})\b/)?.[1] ?? NaN);
 
+  if (/leak guard/i.test(msg)) {
+    return {
+      kind: 'guard',
+      title: 'The leak guard stopped a request that contained client text.',
+      detail: 'Nothing was sent. The run is paused. This should not happen; open the guard log from the header badge to see which request it was.',
+      stopsRun: true,
+      retryable: false,
+    };
+  }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return {
       kind: 'offline',
@@ -104,7 +113,8 @@ export function classifyAIError(err: unknown): Classified {
       retryable: true,
     };
   }
-  return { kind: 'other', title: 'The AI call failed.', detail: String(e.message ?? err).slice(0, 200), stopsRun: false, retryable: false };
+  const plain = String(e.message ?? err).replace(/^AI: Error fetching from \S+?: /, '').replace(/\s*\(AI\/[\w-]+\)\s*$/, '');
+  return { kind: 'other', title: 'The AI call failed.', detail: plain.length > 240 ? plain.slice(0, plain.lastIndexOf(' ', 240)) + '…' : plain, stopsRun: false, retryable: false };
 }
 
 /** Thrown out of a review when the problem would hit every following call, so the run pauses instead of failing item by item. */

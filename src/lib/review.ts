@@ -1,6 +1,6 @@
 // The two AI call types: build the protocol (cloud) and review one email (on-device).
 import { InferenceSource, type GenerateContentResult, type GenerativeModel } from 'firebase/ai';
-import { classifyAIError, CloudStopError, withRetry } from './aiErrors';
+import { classifyAIError, CloudStopError, describeError, withRetry } from './aiErrors';
 import { assertCloudBudget, CloudLimitError, cloudBudgetLeft, countCloudCall, recordUsage } from './cloudBudget';
 import { protocolModel, reviewModel, sampleModel } from './models';
 import {
@@ -52,6 +52,9 @@ export async function buildProtocol(matter: Matter): Promise<{ protocol: Protoco
   const protocol = JSON.parse(unmask(r.response.text(), map)) as Protocol;
   return { protocol, engine: engineOf(r) };
 }
+
+/** Used when the model gives no privilege-log line; neutral by design, and visibly a placeholder. */
+export const FALLBACK_LOG_LINE = 'Confidential email between client and counsel. Description to be completed by the attorney.';
 
 interface RawAnswer {
   responsive: 'yes' | 'no' | 'unsure';
@@ -128,7 +131,10 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
       responsive: 'unsure',
       engines: [...engines],
       needsAttorney: true,
-      attorneyReason: 'Model error: ' + String(e).slice(0, 120),
+      attorneyReason: (() => {
+        const d = describeError(e, 'The model could not read this email.');
+        return `Not read: ${d.title} ${d.detail}`.trim();
+      })(),
       error: String(e),
       ms: performance.now() - t0,
     };
@@ -147,14 +153,14 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     hot,
     evidenceQuote: quoted,
     quoteVerified: verified,
-    privilegeLogLine: privileged ? answers.find((a) => a.privilege_log_line)?.privilege_log_line ?? '' : '',
+    privilegeLogLine: privileged ? answers.find((a) => a.privilege_log_line?.trim())?.privilege_log_line?.trim() || FALLBACK_LOG_LINE : '',
     reason: answers.map((a) => a.reason).filter(Boolean)[0] ?? '',
     engines: [...engines],
     ms: performance.now() - t0,
   };
 
-  // Safety rules (code, not model).
-  if (result.responsive === 'yes' && !verified) {
+  // Safety rules (code, not model). Privileged emails are withheld and logged, so the quote rule applies to the rest.
+  if (result.responsive === 'yes' && !verified && !privileged) {
     result.responsive = 'unsure';
     result.needsAttorney = true;
     result.attorneyReason = 'Evidence quote not found in the email.';

@@ -38,7 +38,7 @@ export interface Matter {
   isSample: boolean;
 }
 
-export type Engine = 'ON_DEVICE' | 'IN_CLOUD' | 'RULE';
+export type Engine = 'ON_DEVICE' | 'IN_CLOUD' | 'RULE' | 'SAVED';
 
 export interface ReviewResult {
   id: string;

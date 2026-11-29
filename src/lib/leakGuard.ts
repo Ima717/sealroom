@@ -6,13 +6,33 @@
 //  - every outgoing request body sent through fetch, XMLHttpRequest or navigator.sendBeacon is checked;
 //    if it contains any protected 6-word run, the request is blocked before it leaves the browser.
 // What it does not check: request URLs/headers (the app never puts content there), or text shorter than 6 words.
+// The fictional sample case is not client text, so its emails are not protected (they may go to the cloud by design).
 // It is a tripwire that catches mistakes in our own code, not a proof: the routing (ONLY_ON_DEVICE for client
 // text) is what keeps client text local; the guard verifies it at runtime.
 const N = 6;
 const shingles = new Set<string>();
+const listeners = new Set<() => void>();
+
+// What the badge shows: counts and the last requests checked (host and path only, never bodies).
+// Kept in sessionStorage so a reload of the same tab keeps the history.
+export interface LeakEvent { t: number; host: string; path: string; blocked: boolean; why?: string }
+const STATS_KEY = 'sealroom-leak-guard';
 let checked = 0;
 let blocked = 0;
-const listeners = new Set<() => void>();
+let events: LeakEvent[] = [];
+try {
+  const saved = JSON.parse(sessionStorage.getItem(STATS_KEY) ?? 'null') as { checked: number; blocked: number; events: LeakEvent[] } | null;
+  if (saved) ({ checked, blocked, events } = saved);
+} catch {
+  // Storage unavailable: counts start at zero for this page.
+}
+const persist = () => {
+  try {
+    sessionStorage.setItem(STATS_KEY, JSON.stringify({ checked, blocked, events }));
+  } catch {
+    // ignore
+  }
+};
 
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9@.'\s]/g, ' ').split(/\s+/).filter(Boolean);
 
@@ -43,6 +63,7 @@ export function containsProtected(body: string): boolean {
 }
 
 export const leakStats = () => ({ checked, blocked });
+export const leakEvents = (): LeakEvent[] => [...events].reverse();
 
 export function onLeakStats(fn: () => void) {
   listeners.add(fn);
@@ -51,7 +72,26 @@ export function onLeakStats(fn: () => void) {
   };
 }
 
-const notify = () => listeners.forEach((f) => f());
+const notify = () => {
+  persist();
+  listeners.forEach((f) => f());
+};
+
+function record(url: string | URL | undefined, isBlocked: boolean, why?: string) {
+  let host = '', path = '';
+  try {
+    const u = new URL(String(url ?? ''), location.href);
+    host = u.host;
+    path = u.pathname.replace(/\/projects\/[^/]+/, '/projects/…');
+  } catch {
+    host = 'unknown';
+  }
+  checked++;
+  if (isBlocked) blocked++;
+  events.push({ t: Date.now(), host, path, blocked: isBlocked, why });
+  if (events.length > 100) events = events.slice(-100);
+  notify();
+}
 
 /** JSON request bodies escape newlines and quotes; match against the decoded string values instead. */
 function decoded(text: string): string {
@@ -69,25 +109,23 @@ function decoded(text: string): string {
   }
 }
 
-function inspect(body: unknown): void {
+export const GUARD_MESSAGE = 'Leak guard blocked a request that contained client text.';
+
+function inspect(body: unknown, url?: string | URL): void {
   let text: string | null = null;
   if (typeof body === 'string') text = decoded(body);
   else if (body instanceof URLSearchParams) text = body.toString();
   else if (body instanceof Blob || body instanceof ArrayBuffer || ArrayBuffer.isView(body) || body instanceof FormData) {
     // The app sends only JSON strings; any binary body is unexpected, so it is blocked outright.
-    checked++;
-    blocked++;
-    notify();
+    record(url, true, 'binary body');
     throw new Error('Leak guard blocked a non-text request body.');
   }
   if (text === null) return;
-  checked++;
   if (containsProtected(text)) {
-    blocked++;
-    notify();
-    throw new Error('Leak guard blocked a request that contained client text.');
+    record(url, true, 'contained a 6-word run of client text');
+    throw new Error(GUARD_MESSAGE);
   }
-  notify();
+  record(url, false);
 }
 
 let installed = false;
@@ -96,19 +134,26 @@ export function installLeakGuard() {
   installed = true;
   const originalFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (init?.body != null) inspect(init.body);
-    else if (input instanceof Request && input.body) inspect(await input.clone().text());
+    const url = input instanceof Request ? input.url : input;
+    if (init?.body != null) inspect(init.body, url);
+    else if (input instanceof Request && input.body) inspect(await input.clone().text(), url);
     return originalFetch(input, init);
   };
+  const urls = new WeakMap<XMLHttpRequest, string>();
+  const originalOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+    urls.set(this, String(args[1]));
+    return (originalOpen as (...a: unknown[]) => void).apply(this, args);
+  } as typeof XMLHttpRequest.prototype.open;
   const originalSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function (body?: Document | XMLHttpRequestBodyInit | null) {
-    if (body != null && !(body instanceof Document)) inspect(body);
+    if (body != null && !(body instanceof Document)) inspect(body, urls.get(this));
     return originalSend.call(this, body);
   };
   if (navigator.sendBeacon) {
     const originalBeacon = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = (url: string | URL, data?: BodyInit | null) => {
-      if (data != null) inspect(data);
+      if (data != null) inspect(data, url);
       return originalBeacon(url, data);
     };
   }

@@ -18,6 +18,7 @@ async function refresh() {
     s.state === 'downloading' ? 'On-device model: downloading…' :
     s.state === 'unsupported' ? `On-device model: not available. ${s.detail}` : 'Checking…';
   runBtn.disabled = s.state !== 'ready';
+  ($('prepare') as HTMLButtonElement).disabled = s.state === 'ready' || s.state === 'unsupported' || s.state === 'checking';
 }
 
 $('prepare').addEventListener('click', async () => {

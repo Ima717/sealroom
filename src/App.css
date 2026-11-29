@@ -153,3 +153,24 @@ mark { background: #fde9b6; padding: 0 2px; }
 .tier.free { background: var(--hot-bg); color: #5f3a00; }
 .tier.paid { background: var(--local-bg); color: var(--local); }
 .how { padding-left: 1.2rem; display: grid; gap: 0.6rem; }
+
+/* Step rail */
+.rail { display: flex; gap: 0.35rem; flex-wrap: wrap; margin: 0 0 1.25rem; }
+.railstep { display: inline-flex; align-items: center; gap: 0.45rem; background: none; border: 1px solid #d5dae1; border-radius: 999px; padding: 0.25rem 0.75rem 0.25rem 0.3rem; font-size: 0.85rem; color: var(--ink); cursor: pointer; }
+.railstep .n { display: inline-grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #e3e7ec; font-size: 0.75rem; font-weight: 600; }
+.railstep.now { border-color: var(--ink); font-weight: 600; }
+.railstep.now .n { background: var(--ink); color: #fff; }
+.railstep.done .n { background: var(--local); color: #fff; }
+.railstep:disabled { cursor: default; opacity: 0.6; }
+.railstep.now:disabled { opacity: 1; }
+.railstep:focus-visible, .chip.guard:focus-visible { outline: 2px solid var(--cloud); outline-offset: 2px; }
+/* Leak guard badge and log */
+.chip.guard { font-family: inherit; cursor: pointer; }
+.chip.guard:hover { text-decoration: underline; text-underline-offset: 3px; }
+.guardlog { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin: 0.5rem 0; }
+.guardlog th, .guardlog td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid #e6e9ee; vertical-align: top; }
+.guardlog tr.bad td { color: var(--stamp); }
+.guardlog code { font-size: 0.75rem; word-break: break-all; }
+.callout.error-soft { background: var(--stamp-bg); color: var(--stamp); border-color: #e9c4c7; }
+.bad { color: var(--stamp); }
+.ok { color: var(--local); }

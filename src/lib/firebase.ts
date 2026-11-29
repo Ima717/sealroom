@@ -12,6 +12,14 @@ declare global {
   var FIREBASE_APPCHECK_DEBUG_TOKEN: boolean | string | undefined;
 }
 
+// Diagnostics: name uncaught promise rejections (the browser console otherwise shows only "Object").
+if (typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e.reason as { name?: string; code?: string; message?: string } | null | undefined;
+    console.warn('[Sealroom] Unhandled rejection:', r?.code ?? r?.name ?? typeof r, '-', r?.message ?? JSON.stringify(r));
+  });
+}
+
 export const app = initializeApp(firebaseConfig);
 
 if (import.meta.env.DEV) {
