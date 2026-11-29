@@ -41,7 +41,7 @@ Project name **Sealroom**, project ID `sealroom-a2a24`. Google Analytics, Gemini
 ## 5. Debug token for localhost (once the updated code is available)
 
 1. On your laptop: `git clone <repo>` → `npm ci` → `npm run dev` → open the printed `http://localhost:5173` in Chrome.
-2. Open DevTools (F12) → **Console**. Find the line starting with **`AppCheck debug token:`** and copy the token.
+2. Open DevTools (F12) → **Console**. Find the App Check debug token entry in the Console and copy its value.
 3. Firebase console → **Security → App Check → Apps** → on `sealroom-web`, click the **⋮** menu → **Manage debug tokens** → **Add debug token** → name it `dev-laptop` → paste → **Save**.
 4. Reload the app. AI calls now work on localhost.
 
