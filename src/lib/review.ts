@@ -21,16 +21,22 @@ const engineOf = (r: GenerateContentResult): Engine => {
   if (engine === 'IN_CLOUD') {
     countCloudCall();
     recordUsage(r.response.usageMetadata);
-    lastCloudAt = performance.now();
   }
   return engine;
 };
 
-// Keep cloud calls of one run under the per-user quota (60 a minute): at most one cloud call every 1.05 s.
-let lastCloudAt = 0;
-const paceCloud = async () => {
-  const wait = lastCloudAt + 1050 - performance.now();
-  if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+// Keep cloud calls under the per-user quota (100 a minute): call starts are spaced at least 0.62 s apart (at most
+// ~97 a minute), even when two reviews run side by side. Each caller reserves its slot before waiting.
+const CLOUD_GAP_MS = 620;
+let lastWasDevice = false; // the sample on a laptop with Nano answers on-device: no pacing needed
+let nextSlot = 0;
+/** Waits for this call's slot; returns how long it waited (left out of the email's timing). */
+const paceCloud = async (): Promise<number> => {
+  const now = performance.now();
+  const slot = Math.max(now, nextSlot);
+  nextSlot = slot + CLOUD_GAP_MS;
+  if (slot > now) await new Promise((res) => setTimeout(res, slot - now));
+  return slot - now;
 };
 
 /** Exactly what call A will send: the requests and issue summary with hidden names replaced. */
@@ -43,7 +49,8 @@ const protocolInstruction =
   'You are helping a litigation team prepare a first-pass document review. Turn the document requests below into a review protocol: ' +
   'one category per request (id like "R1"), with a plain definition, include/exclude examples, key terms an email might contain (single words or short phrases, lower case), ' +
   'and the date range (ISO dates; use the global range if a request has none). Add hot indicators: kinds of statements that would be especially strong evidence. ' +
-  'Placeholders like [NAME_1] stand for real names; keep them as they are.\n\n';
+  'Placeholders like [NAME_1] stand for real names; keep them as they are. ' +
+  'Keep it short: a one-sentence definition, at most 2 include and 2 exclude examples of a few words each, 6 to 10 key terms, and at most 5 hot indicators.\n\n';
 
 export async function buildProtocol(matter: Matter): Promise<{ protocol: Protocol; engine: Engine }> {
   const { masked, map } = protocolPayload(matter);
@@ -105,6 +112,7 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     return { ...base, reason: 'Outside the requested date range (rule).', engines: ['RULE'], ms: performance.now() - t0 };
   }
 
+  let waited = 0;
   const chunks = splitBody(email.body, BUDGET.body);
   const answers: RawAnswer[] = [];
   const engines = new Set<Engine>(base.engines);
@@ -112,9 +120,11 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     for (let i = 0; i < chunks.length; i++) {
       const p = prompt(protocol, email, chunks[i], privileged, chunks.length > 1 ? `part ${i + 1} of ${chunks.length}` : undefined);
       if (estimateTokens(p) > BUDGET.total) throw new Error('Prompt over on-device budget after splitting');
-      if (mayUseCloud) await paceCloud();
+      if (mayUseCloud && !lastWasDevice) waited += await paceCloud();
       const r = mayUseCloud ? await withRetry(() => model.generateContent(p)) : await model.generateContent(p);
-      engines.add(engineOf(r));
+      const engine = engineOf(r);
+      lastWasDevice = engine === 'ON_DEVICE';
+      engines.add(engine);
       answers.push(JSON.parse(r.response.text()) as RawAnswer);
     }
   } catch (e) {
@@ -136,7 +146,7 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
         return `Not read: ${d.title} ${d.detail}`.trim();
       })(),
       error: String(e),
-      ms: performance.now() - t0,
+      ms: performance.now() - t0 - waited,
     };
   }
 
@@ -156,7 +166,7 @@ export async function reviewEmail(email: Email, matter: Matter, protocol: Protoc
     privilegeLogLine: privileged ? answers.find((a) => a.privilege_log_line?.trim())?.privilege_log_line?.trim() || FALLBACK_LOG_LINE : '',
     reason: answers.map((a) => a.reason).filter(Boolean)[0] ?? '',
     engines: [...engines],
-    ms: performance.now() - t0,
+    ms: performance.now() - t0 - waited,
   };
 
   // Safety rules (code, not model). Privileged emails are withheld and logged, so the quote rule applies to the rest.

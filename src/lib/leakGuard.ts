@@ -111,12 +111,30 @@ function decoded(text: string): string {
 
 export const GUARD_MESSAGE = 'Leak guard blocked a request that contained client text.';
 
+const isRecaptcha = (url?: string | URL) => {
+  try {
+    const u = new URL(String(url ?? ''), location.href);
+    return u.host === 'www.google.com' && u.pathname.startsWith('/recaptcha/');
+  } catch {
+    return false;
+  }
+};
+
 function inspect(body: unknown, url?: string | URL): void {
   let text: string | null = null;
   if (typeof body === 'string') text = decoded(body);
   else if (body instanceof URLSearchParams) text = body.toString();
-  else if (body instanceof Blob || body instanceof ArrayBuffer || ArrayBuffer.isView(body) || body instanceof FormData) {
-    // The app sends only JSON strings; any binary body is unexpected, so it is blocked outright.
+  else if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) {
+    // Raw bytes can be read synchronously: decode them and check like text.
+    const bytes = body instanceof ArrayBuffer ? new Uint8Array(body) : new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+    text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  } else if (body instanceof Blob || body instanceof FormData) {
+    // A Blob can't be read synchronously. The app itself never sends one; reCAPTCHA's own script (App Check)
+    // sends small binary reports to www.google.com/recaptcha/, which never see client text. Anything else is blocked.
+    if (isRecaptcha(url)) {
+      record(url, false, 'reCAPTCHA report (binary, sent by Google\'s script)');
+      return;
+    }
     record(url, true, 'binary body');
     throw new Error('Leak guard blocked a non-text request body.');
   }

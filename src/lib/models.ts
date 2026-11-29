@@ -9,7 +9,9 @@
 import { getGenerativeModel, InferenceMode, Schema, type GenerativeModel } from 'firebase/ai';
 import { ai } from './firebase';
 
-export const CLOUD_MODEL = 'gemini-3.8-flash'; // stable, billing not required (Firebase AI Logic models list, 29 Nov 2026)
+// Measured live on 29 Nov 2026 for the checklist call: gemini-3.5-flash-lite 3.4 s, gemini-3.8-flash 23–46 s (it thinks first)
+// with the same quality of checklist, so the fast model builds the checklist too. Both are stable, billing not required.
+export const CLOUD_MODEL = 'gemini-3.5-flash-lite';
 
 export const protocolSchema = Schema.object({
   properties: {
@@ -51,7 +53,8 @@ const reviewJsonSchema = {
 const reviewSystemPrompt =
   'You do first-pass document review for a lawyer. You receive a review protocol and ONE email. ' +
   'Answer only from the email. "responsive" is "yes" if the email matches any protocol category, "no" if it clearly matches none, "unsure" if in doubt. ' +
-  '"categories" lists the matching category ids. "hot" is true only if the email is strong evidence for a hot indicator. ' +
+  '"categories" lists the matching category ids. "hot" is true only if the email itself is strong evidence for a hot indicator, ' +
+  'such as a direct instruction, admission or threat written in it; ordinary scheduling, routine paperwork or a passing mention of the topic is not hot. ' +
   '"evidence_quote" must be copied EXACTLY, word for word, from the email body (one sentence or phrase); use "" if responsive is "no". ' +
   '"privilege_log_line": if the email is marked PRIVILEGED, write a neutral one-line description (date, author role, recipient role, general subject) that reveals no legal advice; otherwise "". ' +
   '"reason": at most 20 words.';

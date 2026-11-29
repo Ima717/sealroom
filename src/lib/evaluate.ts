@@ -10,6 +10,7 @@ export interface Metrics {
   responsiveRecall: number | null;
   responsivePrecision: number | null;
   hotRecall: number | null;
+  hotPrecision: number | null;
   privilegedRecall: number | null;
   missed: string[];
   secondsPerEmail: number | null;
@@ -41,6 +42,7 @@ export function evaluate(all: ReviewResult[], gold: GoldLabel[]): Metrics {
     responsiveRecall: ratio(caught.length, posGold.length),
     responsivePrecision: ratio(truePositives.length, predictedYes.length),
     hotRecall: ratio(hotCaught.length, hotGold.length),
+    hotPrecision: ratio(g.filter((x) => byId.get(x.id)!.hot && x.hot).length, g.filter((x) => byId.get(x.id)!.hot).length),
     privilegedRecall: ratio(privCaught.length, privGold.length),
     missed: posGold.filter((x) => !flagged(byId.get(x.id)!)).map((x) => x.id),
     secondsPerEmail: timed.length ? timed.reduce((a, b) => a + b, 0) / timed.length / 1000 : null,

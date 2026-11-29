@@ -32,6 +32,12 @@ const emptyMatter = (): Matter => ({ name: '', counselNames: [], counselDomains:
 const newSession = (matter: Matter): Session => ({ matter, protocol: null, protocolEngine: null, emails: [], canaryLabels: [], queue: [], results: {}, overrides: {}, unreadable: [], signedOff: false });
 const splitList = (s: string) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
+/** Emails per hour from the run's wall-clock time (falls back to average model time per email). */
+const perHour = (s: Session, secondsPerEmail: number | null) => {
+  const r = s.runStats;
+  if (r && r.emails > 0 && r.ms > 0) return Math.round(r.emails / (r.ms / 3_600_000)).toLocaleString('en');
+  return secondsPerEmail ? Math.round(3600 / secondsPerEmail).toLocaleString('en') : '–';
+};
 
 export default function App() {
   const [device, setDevice] = useState<DeviceStatus>({ state: 'checking' });
@@ -152,27 +158,42 @@ export default function App() {
     if (!s?.protocol) return;
     runRef.current = true; setRunning(true); setError(null);
     let cur = s;
-    for (const id of cur.queue) {
-      if (!runRef.current) break;
-      if (cur.results[id]) continue;
-      const email = cur.emails.find((e) => e.id === id)!;
-      let r;
-      try {
-        r = await reviewEmail(email, cur.matter, cur.protocol!, isCanary(id) ? 0 : 0.1);
-      } catch (e) {
-        // A problem that would hit every following call: pause here; Resume continues with this email.
-        setError(describeError(e, 'The review stopped.'));
-        break;
+    const pending = cur.queue.filter((id) => !cur.results[id]);
+    // Nano answers one prompt at a time; the cloud fallback for the sample runs two reviews side by side
+    // (still under the per-user quota: call starts are paced in review.ts).
+    const workers = cur.matter.isSample && device.state !== 'ready' ? 2 : 1;
+    const t0 = performance.now();
+    let finished = 0;
+    let stopped = false;
+    const worker = async () => {
+      while (runRef.current && !stopped) {
+        const id = pending.shift();
+        if (!id) return;
+        const email = cur.emails.find((e) => e.id === id)!;
+        let r;
+        try {
+          r = await reviewEmail(email, cur.matter, cur.protocol!, isCanary(id) ? 0 : 0.1);
+        } catch (e) {
+          // A problem that would hit every following call: pause; Resume continues with this email.
+          stopped = true;
+          setError(describeError(e, 'The review stopped.'));
+          return;
+        }
+        if (r.evidenceQuote) protectIfClient(cur, r.evidenceQuote);
+        if (r.privilegeLogLine) protectIfClient(cur, r.privilegeLogLine);
+        if (!r.error) finished++;
+        // New results change what was signed off, so the sign-off has to be given again.
+        cur = { ...cur, signedOff: false, results: { ...cur.results, [id]: r } };
+        setS(cur);
       }
-      if (r.evidenceQuote) protectIfClient(cur, r.evidenceQuote);
-      if (r.privilegeLogLine) protectIfClient(cur, r.privilegeLogLine);
-      // New results change what was signed off, so the sign-off has to be given again.
-      cur = { ...cur, signedOff: false, results: { ...cur.results, [id]: r } };
-      setS(cur);
-    }
+    };
+    await Promise.all(Array.from({ length: workers }, worker));
+    const prev = cur.runStats ?? { ms: 0, emails: 0 };
+    cur = { ...cur, runStats: { ms: prev.ms + (performance.now() - t0), emails: prev.emails + finished } };
+    setS(cur);
     runRef.current = false; setRunning(false);
     if (cur.queue.every((id) => cur.results[id])) setStep('results');
-  }, [s]);
+  }, [s, device.state]);
   const pause = () => { runRef.current = false; };
 
   const reviewBlocked = !s?.matter.isSample && device.state !== 'ready';
@@ -403,7 +424,7 @@ function GuardLog({ onClose, isSample }: { onClose: () => void; isSample: boolea
               <tr key={i} className={e.blocked ? 'bad' : ''}>
                 <td>{new Date(e.t).toLocaleTimeString('en-GB')}</td>
                 <td><code>{e.host}{e.path}</code></td>
-                <td>{e.blocked ? `Blocked: ${e.why}` : 'Passed'}</td>
+                <td>{e.blocked ? `Blocked: ${e.why}` : e.why ? `Passed: ${e.why}` : 'Passed'}</td>
               </tr>
             ))}
           </tbody>
@@ -557,10 +578,11 @@ function Results({ s, setS, gold, onReview, onReset }: { s: Session; setS: (s: S
           <div><b>{pct(m.responsiveRecall)}</b><span>responsive caught</span></div>
           <div><b>{pct(m.responsivePrecision)}</b><span>precision</span></div>
           <div><b>{pct(m.hotRecall)}</b><span>hot caught</span></div>
+          <div><b>{pct(m.hotPrecision)}</b><span>hot precision</span></div>
           {s.matter.isSample && <div><b>{pct(m.privilegedRecall)}</b><span>privileged caught</span></div>}
           <div><b>{pct(m.attorneyShare)}</b><span>sent to the attorney</span></div>
-          <div><b>{m.secondsPerEmail ? (3600 / m.secondsPerEmail).toFixed(0) : '–'}</b><span>emails per hour (manual: 50–60)</span></div>
-          <p className="muted small">{s.matter.isSample ? `Measured on the ${m.n} sample emails that were read, against their hand labels.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue, so read it together with the share sent to the attorney. Speed counts only emails a model read.</p>
+          <div><b>{perHour(s, m.secondsPerEmail)}</b><span>emails per hour (manual: 50–60)</span></div>
+          <p className="muted small">{s.matter.isSample ? `Measured on the ${m.n} sample emails that were read, against their hand labels.` : `Measured on ${m.n} practice emails the cloud wrote from the requests alone and mixed into this run.`} "Caught" counts emails marked responsive or sent to the attorney queue, so read it together with the share sent to the attorney. Emails per hour is measured on the clock over the whole run.</p>
         </div>
       )}
       {m && !mUsable && <p className="callout soft">No emails were read, so there is no accuracy to show.</p>}

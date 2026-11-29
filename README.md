@@ -14,8 +14,8 @@ Three `GenerativeModel` instances, one per configuration (`src/lib/models.ts`):
 
 | Call | Mode | Model | Reads | Why |
 |---|---|---|---|---|
-| Build the review checklist | `ONLY_IN_CLOUD` | `gemini-3.8-flash` | The other side's document requests, names replaced with placeholders, shown to the user before sending | Long legal text, needs the stronger model; no client documents |
-| Write practice emails ("canaries") | `ONLY_IN_CLOUD` | `gemini-3.8-flash` | The same masked requests | Fictional labelled emails, mixed unseen into each client run to measure accuracy on that matter |
+| Build the review checklist | `ONLY_IN_CLOUD` | `gemini-3.5-flash-lite` | The other side's document requests, names replaced with placeholders, shown to the user before sending | Turning legal wording into a checklist needs a cloud model; no client documents. We measured the checklist call at 3.4 s on `gemini-3.5-flash-lite` against 23–46 s on `gemini-3.8-flash` with the same checklist quality, so the fast model does it |
+| Write practice emails ("canaries") | `ONLY_IN_CLOUD` | `gemini-3.5-flash-lite` | The same masked requests | Fictional labelled emails, mixed unseen into each client run to measure accuracy on that matter |
 | Review one **client** email | `ONLY_ON_DEVICE` | Gemini Nano (Chrome) | One client email + the relevant part of the checklist | Client confidences stay on the laptop; hundreds of calls at no cost; works offline. `ONLY_ON_DEVICE` never falls back to the cloud (before the model is ready it waits or throws), whereas `PREFER_ON_DEVICE` would quietly use the cloud |
 | Review one **sample** email | `PREFER_ON_DEVICE` | Nano, else `gemini-3.5-flash-lite` | The bundled fictional sample | So anyone can try the full flow without Nano; results are labelled with the engine that answered |
 

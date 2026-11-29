@@ -13,6 +13,8 @@ export interface Session {
   overrides: Record<string, Partial<ReviewResult>>;
   unreadable: string[];
   signedOff: boolean;
+  /** Wall-clock time of review runs and emails finished in them, for an honest emails-per-hour figure. */
+  runStats?: { ms: number; emails: number };
 }
 
 const KEY = 'sealroom-session-v2'; // v2: results carry clear error states; v1 sessions from the first deploy are ignored
