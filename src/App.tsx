@@ -62,6 +62,7 @@ export default function App() {
   const [guardOpen, setGuardOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [dark, toggleTheme] = useTheme();
   const [runClock, setRunClock] = useState<{ t0: number; done0: number } | null>(null);
   const [running, setRunning] = useState(false);
   const runRef = useRef(false);
@@ -259,6 +260,7 @@ export default function App() {
             <span>{s?.matter.isSample ? <>Sample case: fictional text may go to the cloud</> : <>Client text sent: <b>none</b></>} · {leak.checked} outgoing {leak.checked === 1 ? 'call' : 'calls'} checked{leak.blocked ? ` · ${leak.blocked} blocked` : ''}</span>
           </button>
           <span className={`net ${online ? 'on' : 'off'}`} title={online ? 'Online' : 'Offline'}><span className="dot" aria-hidden /><span className={online ? 'sr-only' : ''}>{online ? 'Online' : 'Offline'}</span></span>
+          <button className="iconbtn" aria-label="Dark theme" aria-pressed={dark} title={dark ? 'Switch to the light theme' : 'Switch to the dark theme'} onClick={toggleTheme}>{dark ? <SunIcon /> : <MoonIcon />}</button>
           <button className="link" onClick={() => setHowOpen(true)}>How it works</button>
         </div>
       </header>
@@ -458,10 +460,31 @@ const CheckIcon = () => (
 const SealMark = () => (
   <svg className="seal" viewBox="-0.5 -0.5 25 25" aria-hidden focusable="false">
     <path fill="currentColor" d="M21.90 12.00Q23.91 14.10 21.30 15.39Q22.48 18.05 19.58 18.36Q19.78 21.27 16.95 20.57Q16.14 23.37 13.72 21.75Q12.00 24.10 10.28 21.75Q7.86 23.37 7.05 20.57Q4.22 21.27 4.42 18.36Q1.52 18.05 2.70 15.39Q0.09 14.10 2.10 12.00Q0.09 9.90 2.70 8.61Q1.52 5.95 4.42 5.64Q4.22 2.73 7.05 3.43Q7.86 0.63 10.28 2.25Q12.00 -0.10 13.72 2.25Q16.14 0.63 16.95 3.43Q19.78 2.73 19.58 5.64Q22.48 5.95 21.30 8.61Q23.91 9.90 21.90 12.00Z" />
-    <circle cx="12" cy="12" r="6.4" fill="none" stroke="#fff" strokeWidth="1.3" />
-    <circle cx="12" cy="12" r="3.6" fill="none" stroke="#fff" strokeWidth="0.9" opacity="0.75" />
+    <circle className="seal-ring" cx="12" cy="12" r="6.4" fill="none" stroke="#fff" strokeWidth="1.3" />
+    <circle className="seal-ring" cx="12" cy="12" r="3.6" fill="none" stroke="#fff" strokeWidth="0.9" opacity="0.75" />
   </svg>
 );
+
+const MoonIcon = () => (
+  <svg className="ico" viewBox="0 0 16 16" aria-hidden focusable="false"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+);
+const SunIcon = () => (
+  <svg className="ico" viewBox="0 0 16 16" aria-hidden focusable="false"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+);
+
+// Light is the default (it matches the demo video); dark is a choice remembered in this browser.
+// index.html applies a saved choice before the first paint, so there is no flash.
+const THEME_KEY = 'sealroom-theme';
+function useTheme(): [boolean, () => void] {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
+  useEffect(() => {
+    const root = document.documentElement;
+    if (dark) root.dataset.theme = 'dark'; else delete root.dataset.theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#19202a' : '#ffffff');
+    try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* storage unavailable: the choice lasts for this page only */ }
+  }, [dark]);
+  return [dark, () => setDark((d) => !d)];
+}
 
 const STEP_TITLES: Record<Step, string> = { start: 'Start', setup: 'Matter and requests', protocol: 'Checklist', load: 'Mailbox', review: 'Review', results: 'Results' };
 
