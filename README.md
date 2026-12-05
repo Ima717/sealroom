@@ -8,6 +8,23 @@ Built for #BuildHybridAI 2026 (Firebase AI Logic hybrid inference, Web/Chrome).
 
 **Try it:** https://sealroom-a2a24.web.app (desktop Chrome; "Try the sample case" works on any machine).
 
+## Who built it
+
+Sealroom was designed and built by **Imronbek Donizoda** ([@Ima717](https://github.com/Ima717)), a final-year Computer Science student (Data Science and AI) at Eszterházy Károly Catholic University in Hungary, for #BuildHybridAI 2026. It went from a blank page to a deployed, tested app in two days (29–30 November 2026), with teammates helping on testing and filming.
+
+What that work covered:
+
+- **Choosing the problem.** Candidate ideas were scored against the official judging criteria with a calibrated rubric, then attacked for flaws, before Sealroom was picked: a real legal workflow where the split between cloud and device is the product itself.
+- **Product and legal grounding.** The workflow and its limits come from the rules that govern it: the 30-day deadline for responses to document requests (FRCP 34), ABA Formal Opinion 512 on client consent for self-learning AI tools, and attorney sign-off before anything is produced.
+- **Hybrid AI architecture.** Three Firebase AI Logic model instances, each with the inference mode its data allows; structured output on both engines; on-device input budgeting and splitting of long threads; a leak guard that checks every outgoing request for client text.
+- **Safety by rules, not guesses.** Privilege from the counsel list, word-for-word evidence checks, contradiction and keyword safety nets, time limits, and a random spot-check routed to an attorney queue.
+- **The full app.** Browser-side `.eml` and `.mbox` parsing, a resumable review queue in IndexedDB, results with measured accuracy, CSV exports behind an attorney sign-off, offline review, accessible keyboard use, and light and dark themes.
+- **Cloud setup and security.** Firebase project, App Check with reCAPTCHA Enterprise, the paid Gemini tier with prepaid credit, a per-user quota and a per-tab call limit, hosting and deploys.
+- **Evaluation.** A fictional 200-email case with an answer key, practice emails mixed into every run to measure accuracy on that matter, and a benchmark page for the on-device model. On the cloud path the sample measured 92–100% of responsive emails caught at 100% precision, with every privileged email caught by rule.
+- **Testing and shipping.** First-time-user testing in Chrome, fixes for what it found, a design pass checked by a blind review, the demo video and the Devpost submission.
+
+Built with AI coding assistants (Claude Code), which the competition rules allow. Imron directed the work, made the product and architecture decisions, set up and secured the cloud project, tested the app and shipped it.
+
 ## How Firebase AI Logic is used
 
 Three `GenerativeModel` instances, one per configuration (`src/lib/models.ts`):
